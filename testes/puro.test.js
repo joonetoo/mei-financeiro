@@ -401,3 +401,24 @@ test('diasDeTrabalho: fevereiro de 2026 tem 20, e o ultimo dia num sabado da 0 u
   assert.equal(d.corridosAPartir, 1);
   assert.equal(d.sabadosAPartir, 1);
 });
+
+/* ---------- porAbaEntre (Hoje e Esta semana divididos por aba) ---------- */
+import { porAbaEntre } from '../src/puro.js';
+test('porAbaEntre: separa o dia pela aba do mês, da mais antiga pra mais nova', () => {
+  const videos = {
+    fa: { '2026-11': [{data:'2026-11-28', valor:'50,00'}], '2026-12': [{data:'2026-11-30', valor:'70,00'}] },
+    wa: { '2026-11': [{data:'2026-11-30', valor:'40,00'}, {data:'2026-11-30', valor:'200,00'}] },
+    wi: { '2026-11': [{data:'2026-11-30', valor:'0'}] },
+  };
+  assert.deepEqual(porAbaEntre(videos, ['fa','wa','wi'], '2026-11-30', '2026-11-30'),
+    [{ym:'2026-11', v:240}, {ym:'2026-12', v:70}]);
+  // a semana inteira pega também o dia 28
+  assert.deepEqual(porAbaEntre(videos, ['fa','wa','wi'], '2026-11-24', '2026-11-30'),
+    [{ym:'2026-11', v:290}, {ym:'2026-12', v:70}]);
+});
+test('porAbaEntre: dia sem vídeo, cliente fora da ordem e aba estranha ficam de fora', () => {
+  const videos = { fa: { '2026-11': [{data:'2026-11-30', valor:'70'}], 'lixo': [{data:'2026-11-30', valor:'9'}] }, x: { '2026-11': [{data:'2026-11-30', valor:'5'}] } };
+  assert.deepEqual(porAbaEntre(videos, ['fa'], '2026-12-01', '2026-12-01'), []);
+  assert.deepEqual(porAbaEntre(videos, ['fa'], '2026-11-30', '2026-11-30'), [{ym:'2026-11', v:70}]);
+  assert.deepEqual(porAbaEntre(undefined, undefined, '2026-11-30', '2026-11-30'), []);
+});

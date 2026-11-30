@@ -1326,6 +1326,24 @@ function painelMeta(ym){
   </div>`;
 }
 
+// "Hoje" e "Esta semana" contam pela DATA; a meta, pela ABA. Quando os vídeos
+// do intervalo estão em abas de meses diferentes (ex.: um cliente já fechou e
+// começou a aba do mês seguinte), mostra quanto foi pra cada uma: faixa dourada
+// = aba mais antiga, verde = as mais novas; texto na mesma ordem. No celular
+// some o "na meta de"/"nas abas de" (`.wks-longo`), fica só o mês; no Hoje
+// (cartão estreito) é sempre só o mês (`curto`), e no celular só "nov".
+function divisaoPorAba(de, ate, total, curto){
+  const abas = P.porAbaEntre(state.videos, state.clientOrder, de, ate).filter(a=>MES_NOME[a.ym.slice(5)]);
+  if(abas.length < 2 || !(total > 0)) return '';
+  const atualYm = monthKey(REAL_YEAR, REAL_MONTH);
+  const faixa = abas.map((a,i)=>`<i class="${i===0?'b':'a'}" style="flex:${a.v}"></i>`).join('');
+  const txt = abas.map(a=>{
+    const nm = MES_NOME[a.ym.slice(5)].toLowerCase();
+    return `<span><b class="sensitive">R$ ${fmtBRL(a.v)}</b> ${curto ? `${nm.slice(0,3)}<span class="wks-longo">${nm.slice(3)}</span>` : `<span class="wks-longo">${a.ym===atualYm ? 'na meta de' : 'nas abas de'} </span>${nm}`}</span>`;
+  }).join('');
+  return `<div class="wk-split" aria-hidden="true">${faixa}</div><p class="wk-split-t">${txt}</p>`;
+}
+
 function painelHoje(porData){
   const hoje = porData[TODAY_ISO] || {v:0, n:0};
   const ontem = porData[addDays(TODAY_ISO,-1)] || {v:0, n:0};
@@ -1333,6 +1351,7 @@ function painelHoje(porData){
   return `<div class="card card-hoje s2">
     <span class="label">Hoje</span><span class="big sensitive${txt.length>6 ? ' longo' : ''}">R$ ${txt}</span>
     <p class="sub">${DIA_SEMANA[now.getDay()]}, ${ddmm(TODAY_ISO)} · ${plural(hoje.n,'vídeo','vídeos')}</p>
+    ${divisaoPorAba(TODAY_ISO, TODAY_ISO, hoje.v, true)}
     <p class="sub">Ontem: <b class="sensitive">R$ ${fmtBRL(ontem.v)}</b></p>
     <button class="quick acao" type="button" data-action="go-lancar">+ Lançar vídeo</button>
   </div>`;
@@ -1361,26 +1380,8 @@ function painelSemana(porData){
   }).join('');
   const intervalo = seg.slice(5,7)===dom.slice(5,7) ? `${seg.slice(8,10)} a ${ddmm(dom)}` : `${ddmm(seg)} a ${ddmm(dom)}`;
   const passadaLabel = idxHoje===6 ? 'Semana passada' : `Semana passada até ${DIA_SEMANA_LONGO[idxHoje]}`;
-  // a semana conta pela DATA; a meta, pela ABA. Quando os vídeos da semana
-  // estão em abas de meses diferentes, mostra quanto foi pra cada uma.
-  const porAba = {};
-  state.clientOrder.forEach(cid=>{
-    Object.entries(state.videos[cid]||{}).forEach(([aba, rows])=>(rows||[]).forEach(r=>{
-      if(!r || !r.data || r.data < seg || r.data > dom) return;
-      porAba[aba] = (porAba[aba]||0) + parseBRL(r.valor);
-    }));
-  });
-  const abas = Object.keys(porAba).filter(k=>porAba[k]>0 && MES_NOME[k.slice(5)]).sort().reverse();
-  let divisao = '';
-  if(abas.length > 1 && total > 0){
-    const atualYm = monthKey(REAL_YEAR, REAL_MONTH);
-    const faixa = abas.map((k,i)=>`<i class="${i===0?'a':'b'}" style="flex:${porAba[k]}"></i>`).join('');
-    const txt = abas.map(k=>{
-      const nm = MES_NOME[k.slice(5)].toLowerCase();
-      return `<span><b class="sensitive">R$ ${fmtBRL(porAba[k])}</b> ${k===atualYm ? `na meta de ${nm}` : `nas abas de ${nm}`}</span>`;
-    }).join('');
-    divisao = `<div class="wk-split" aria-hidden="true">${faixa}</div><p class="wk-split-t">${txt}</p>`;
-  }
+  // a semana conta pela DATA; a meta, pela ABA (faixa dividida quando misturou)
+  const divisao = divisaoPorAba(seg, dom, total);
   return `<div class="card card-week s4">
     <div class="head"><span class="label">Esta semana</span><span class="sub">${intervalo} · ${plural(n,'vídeo','vídeos')}</span></div>
     <div class="wk-corpo">

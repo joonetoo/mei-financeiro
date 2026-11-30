@@ -218,3 +218,22 @@ export function diasDeTrabalho(ano, mes, dia = 1){
   }
   return { dim, uteis, uteisAPartir, corridosAPartir, uteisAntes, sabadosAPartir };
 }
+
+/* ---------------- divisão por aba ---------------- */
+// Os cartões "Hoje" e "Esta semana" contam pela DATA do vídeo; a meta, pela
+// ABA do mês. Esta conta diz quanto dos vídeos com data entre `de` e `ate`
+// (inclusive) está em cada aba de mês. Devolve só as abas com valor, da mais
+// antiga pra mais nova: [{ym:'2026-11', v:240}, {ym:'2026-12', v:70}].
+export function porAbaEntre(videos, clientOrder, de, ate){
+  const soma = {};
+  (clientOrder || []).forEach(cid => {
+    Object.entries((videos || {})[cid] || {}).forEach(([aba, rows]) => {
+      if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(aba)) return;
+      (rows || []).forEach(r => {
+        if(!r || !r.data || r.data < de || r.data > ate) return;
+        soma[aba] = (soma[aba] || 0) + parseBRL(r.valor);
+      });
+    });
+  });
+  return Object.keys(soma).filter(k => soma[k] > 0).sort().map(ym => ({ ym, v: soma[ym] }));
+}

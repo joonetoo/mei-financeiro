@@ -286,6 +286,8 @@ _Quando o Joel trouxer uma ideia nova, anotar aqui antes de começar, e marcar q
 
 ---
 
+- [x] **Hoje dividido por aba (pedido de 2026-11-30, mockup https://claude.ai/artifact/LUeFb4obLRvVWmJeLHvPtM, publicado em 2026-11-30).** Quando os vídeos de hoje estão em abas de meses diferentes, o cartão Hoje ganha a mesma faixa do "Esta semana" (dourado = aba mais antiga, verde = mais nova) e uma linha por mês. `P.porAbaEntre` (`src/puro.js`, com testes) + `divisaoPorAba(de, ate, total, curto)` em `main.js`, usada pelos dois cartões. Hoje mostra só o mês ("novembro"; no celular "nov"); a semana mantém "na meta de / nas abas de" (no celular só o mês, `.wks-longo`). Os dois agora listam do mês mais antigo pro mais novo. Dia comum: igual a antes.
+
 ## 7. Onde mais tem informação
 
 - Memória do Claude (mais detalhada, com código): `~/.claude/projects/-Users-joelneto-Documents-CLAUDE-PASTA-CODE/memory/`
