@@ -308,6 +308,20 @@ _Quando o Joel trouxer uma ideia nova, anotar aqui antes de começar, e marcar q
         grava a linha do Ritmo. A página fica até 10 min na memória do navegador (regra do GitHub Pages): a versão nova
         pode demorar esse tempo para aparecer num aparelho que acabou de abrir o Ritmo.
 
+- [x] **Lançamento automático pedido pelo Studio de produção (2026-12-04, publicado nos dois links).** Quando o Joel aprova
+      um vídeo no Studio, o Studio pede e o Ritmo lança sozinho. Tudo aqui:
+      - `src/studio.js` (contas puras, 11 testes em `testes/studio.test.js`): `lancarDoStudio`, `desfazerDoStudio`,
+        `repararLancados`. Só acrescenta: um vídeo na aba em aberto do cliente (`periodoAberto`), com o `valorPadrao`
+        (vídeo longo: + R$ 5), e uma linha no **livro** `state.lancadosStudio[<chave do vídeo>]` (campo novo, criado na
+        `migrateState`). O id do vídeo é `v_st_<chave>` e nada leva hora: dois aparelhos lançando o mesmo vídeo geram
+        coisas idênticas e a junção fica com uma, sem conflito.
+      - Fim do `src/main.js`: só quando a página está num quadro, atende os recados `estado` / `lancar` / `desfazer` da
+        página de fora (mesmo endereço; em teste também `localhost:5196`), confere `appCarregado`, puxa a nuvem antes
+        (`puxarSeMudou`) e grava pelo `persist()`. Aberto sozinho, nada disso existe.
+      - O Studio nunca lê nem grava a linha do Ritmo. Regras e textos do lado de lá: CLAUDE.md do Studio de produção.
+      - A nuvem de mentira (`src/dev/nuvemFalsa.js`) passou a usar os ids `fabio` / `wad` / `wide` (nomes inventados).
+      - Mexeu aqui: publicar aqui **e** `npm run deploy` no Studio.
+
 ## 7. Onde mais tem informação
 
 - Memória do Claude (mais detalhada, com código): `~/.claude/projects/-Users-joelneto-Documents-CLAUDE-PASTA-CODE/memory/`
