@@ -10,6 +10,8 @@
 <meta name="theme-color" content="#E8E1D0">
 <script>
 /* tema (Claro / Escuro / Automatico) antes de desenhar a pagina: so aparencia, fica no aparelho */
+/* dentro do Studio de producao (o Ritmo roda num quadro la): so muda a aparencia do topo, ver o bloco DENTRO DO STUDIO no fim do estilo */
+try{if(window.self!==window.top)document.documentElement.classList.add('no-studio');}catch(x){}
 (function(){try{var t=localStorage.getItem('ritmo-tema')||'auto';var e=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(e){document.documentElement.classList.add('escuro');var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#171B14';}}catch(x){}})();
 </script>
 
@@ -2185,6 +2187,34 @@ table.ledger thead th:last-child,table.ledger tbody td:last-child{padding-right:
   .off-nav>span{height:auto;padding:4px 0;font-size:11.5px;gap:4px;}
   .off-grade{grid-template-columns:1fr;gap:10px;}
   .off-card{padding:14px 16px;}
+}
+/* ================================================================
+   DENTRO DO STUDIO (2026-12-04) — o Ritmo tambem roda dentro do app
+   "Studio de producao", num quadro (classe no-studio no <html>, posta
+   pelo script do topo quando a pagina esta dentro de outra). So
+   aparencia; fora do Studio nada disto vale e o Ritmo fica como sempre.
+   - Mac: a saudacao e a data ficam na barra do Studio (aqui somem).
+   - Celular: a barra de baixo e a do Studio (Demandas, Revisao, Ritmo),
+     entao as telas do Ritmo sobem para uma faixa no topo (Joel, 04/12).
+   ================================================================ */
+@media (min-width:761px){
+  html.no-studio .tr-oi,html.no-studio .tr-dt{display:none;}
+  html.no-studio .topbar.tr .savestate:not(.error){grid-row:1 / span 2;align-self:center;}
+  html.no-studio .topbar.tr .savestate:not(.error)::before{content:none;}
+}
+@media (max-width:760px){
+  html.no-studio #app{padding-bottom:calc(28px + env(safe-area-inset-bottom));}
+  html.no-studio .topbar.tr{grid-template-areas:"marca oi oi eye" "marca dt sv eye" "nav nav nav nav" "er er er er";}
+  html.no-studio .screen-nav{position:relative;left:auto;right:auto;bottom:auto;z-index:1;grid-area:nav;justify-self:stretch;
+    margin:10px 0 2px;padding:3px;gap:2px;border-radius:14px;background:rgba(34,30,25,.07);border:0;box-shadow:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none;}
+  html.no-studio .screen-nav button{flex:1 1 auto;flex-direction:row;min-height:40px;padding:0 5px;font-size:12px;border-radius:11px;}
+  html.no-studio .screen-nav button span{overflow:visible;}
+  html.no-studio .screen-nav button svg{display:none;}
+  html.no-studio .screen-nav button.active{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-xs);}
+  html.no-studio .toast{bottom:calc(18px + env(safe-area-inset-bottom));}
+  html.escuro.no-studio .screen-nav{background:rgba(236,230,214,.08);border:0;box-shadow:none;}
+  html.escuro.no-studio .screen-nav button.active{color:var(--ink);}
 }
 </style>
 </head>
