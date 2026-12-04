@@ -33,7 +33,9 @@ export async function sessaoAtual(supabase){
 }
 
 export async function sair(supabase){
-  try{ await supabase.auth.signOut(); }catch(e){}
+  // scope 'local' = sai SO deste aparelho (2026-12-04). Sem isso o padrao da biblioteca e sair de TODOS:
+  // derrubava o outro aparelho e a ponte do Mac que leva os pedidos ao Jota, sem aviso nenhum.
+  try{ await supabase.auth.signOut({ scope: 'local' }); }catch(e){}
   try{ localStorage.removeItem(LS_PENDENTE); }catch(e){}
 }
 

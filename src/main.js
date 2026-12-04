@@ -241,7 +241,10 @@ let caixaFalhou = false;
 function writeOutbox(){
   if(!state) return true;
   let ok = true;
-  if(baseNaCaixa !== baseJson){
+  // Regrava a base tambem quando a chave dela sumiu do aparelho (2026-12-04): com o Ritmo aberto em dois
+  // lugares do mesmo aparelho (o de fora e o de dentro do Studio, ou duas abas), o outro pode ter recuperado
+  // e apagado esta caixa junto com a base. Sem a base, a proxima edicao nao teria como ser juntada depois.
+  if(baseNaCaixa !== baseJson || lsGet(outboxKey() + ':base') === null){
     if(lsSet(outboxKey() + ':base', baseJson || '')) baseNaCaixa = baseJson;
     else ok = false;
   }
