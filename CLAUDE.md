@@ -301,9 +301,12 @@ _Quando o Joel trouxer uma ideia nova, anotar aqui antes de começar, e marcar q
         padrão da biblioteca saía de todos os aparelhos e derrubaria a ponte do Mac que leva os pedidos da Demandas ao Jota.
       - **Caixa de saída com dois Ritmos abertos no mesmo aparelho** (`writeOutbox` em `src/main.js`, foto 4014e8b): regrava
         a base quando a chave `:base` sumiu (o outro Ritmo pode ter recuperado e apagado esta caixa). Testado na nuvem de mentira.
-      - **Publicação:** as duas fotos estão no `main`, mas o Ritmo **de fora** (este link) só é publicado com elas depois que
-        o Joel testar o Ritmo dentro do Studio com os dados dele. Mexeu no Ritmo: publicar aqui **e** `npm run deploy` no
-        Studio (que monta o Ritmo novo lá dentro). A casca do Studio nunca lê nem grava a linha do Ritmo.
+      - **Publicação:** o Ritmo **de fora** (este link) foi publicado com as duas fotos em **04/12/2026**, depois que o
+        Joel testou o Ritmo dentro do Studio com os dados dele (mudou a meta de dezembro; a linha real ficou igual em tudo
+        menos em `metas`, sem conflito). Conferido logado: linha idêntica antes e depois de publicar. Mexeu no Ritmo:
+        publicar aqui **e** `npm run deploy` no Studio (que monta o Ritmo novo lá dentro). A casca do Studio nunca lê nem
+        grava a linha do Ritmo. A página fica até 10 min na memória do navegador (regra do GitHub Pages): a versão nova
+        pode demorar esse tempo para aparecer num aparelho que acabou de abrir o Ritmo.
 
 ## 7. Onde mais tem informação
 
