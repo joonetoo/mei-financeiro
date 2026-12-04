@@ -288,6 +288,23 @@ _Quando o Joel trouxer uma ideia nova, anotar aqui antes de começar, e marcar q
 
 - [x] **Hoje dividido por aba (pedido de 2026-11-30, mockup https://claude.ai/artifact/LUeFb4obLRvVWmJeLHvPtM, publicado em 2026-11-30).** Quando os vídeos de hoje estão em abas de meses diferentes, o cartão Hoje ganha a mesma faixa do "Esta semana" (dourado = aba mais antiga, verde = mais nova) e uma linha por mês. `P.porAbaEntre` (`src/puro.js`, com testes) + `divisaoPorAba(de, ate, total, curto)` em `main.js`, usada pelos dois cartões. Hoje mostra só o mês ("novembro"; no celular "nov"); a semana mantém "na meta de / nas abas de" (no celular só o mês, `.wks-longo`). Os dois agora listam do mês mais antigo pro mais novo. Dia comum: igual a antes.
 
+- [x] **Ritmo dentro do Studio de produção (2026-12-04).** O app novo do Joel, `~/Documents/CLAUDE/Studio de produção`
+      (https://joonetoo.github.io/studio/), tem três abas (Demandas, Revisão, Ritmo) e roda o Ritmo **inteiro dentro de um
+      quadro**: é este mesmo código, montado por `app/scripts/juntar-ritmo.mjs` de lá em `dist/ritmo/`. Mesma linha
+      (`jnf-financeiro-v1`), mesmo motor de salvar, mesma entrada (`ritmo-auth`: os dois moram em joonetoo.github.io,
+      então quem entra num já está no outro). O que mudou aqui:
+      - **Modo de aparência "dentro do Studio"** (foto 33185dc): o script do topo do `index.html` põe a classe `no-studio`
+        no `<html>` quando a página está dentro de outra; o bloco "DENTRO DO STUDIO" no fim do estilo esconde a saudação e
+        a data no Mac (ficam na barra do Studio) e, no celular, sobe as telas para uma faixa no topo (a barra de baixo é a
+        do Studio). Fora do Studio nada muda.
+      - **"Sair deste aparelho" sai só deste aparelho** (`signOut({scope:'local'})` em `src/login.js`, foto 4014e8b). O
+        padrão da biblioteca saía de todos os aparelhos e derrubaria a ponte do Mac que leva os pedidos da Demandas ao Jota.
+      - **Caixa de saída com dois Ritmos abertos no mesmo aparelho** (`writeOutbox` em `src/main.js`, foto 4014e8b): regrava
+        a base quando a chave `:base` sumiu (o outro Ritmo pode ter recuperado e apagado esta caixa). Testado na nuvem de mentira.
+      - **Publicação:** as duas fotos estão no `main`, mas o Ritmo **de fora** (este link) só é publicado com elas depois que
+        o Joel testar o Ritmo dentro do Studio com os dados dele. Mexeu no Ritmo: publicar aqui **e** `npm run deploy` no
+        Studio (que monta o Ritmo novo lá dentro). A casca do Studio nunca lê nem grava a linha do Ritmo.
+
 ## 7. Onde mais tem informação
 
 - Memória do Claude (mais detalhada, com código): `~/.claude/projects/-Users-joelneto-Documents-CLAUDE-PASTA-CODE/memory/`
