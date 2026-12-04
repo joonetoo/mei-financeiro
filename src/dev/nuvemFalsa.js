@@ -36,18 +36,18 @@ function estadoInventado(){
   const id = p => `${p}_falso_${pad(++seq)}`;
 
   const clients = [
-    {id:'orla',  nome:'ORLA FILMES PRODUÇÕES AUDIOVISUAIS LTDA', valorPadrao:70, tipo:'fixo', diaFechamento:0, cnpj:'11.222.333/0001-81'},
-    {id:'norte', nome:'NORTE SOCIAL', valorPadrao:40, tipo:'fixo', diaFechamento:8, cnpj:'22.333.444/0001-72'},
-    {id:'vega',  nome:'VEGA STUDIO',  valorPadrao:50, tipo:'fixo', diaFechamento:4, cnpj:'33.444.555/0001-63'},
+    {id:'fabio',  nome:'ORLA FILMES PRODUÇÕES AUDIOVISUAIS LTDA', valorPadrao:70, tipo:'fixo', diaFechamento:0, cnpj:'11.222.333/0001-81'},
+    {id:'wad', nome:'NORTE SOCIAL', valorPadrao:40, tipo:'fixo', diaFechamento:8, cnpj:'22.333.444/0001-72'},
+    {id:'wide',  nome:'VEGA STUDIO',  valorPadrao:50, tipo:'fixo', diaFechamento:4, cnpj:'33.444.555/0001-63'},
   ];
   const finais = {
-    orla:['Clínica Aurora','Padaria Trigal','Dr. Benício'],
-    norte:['Loja Maré','Academia Pulso','Café Brisa','Ótica Lume'],
-    vega:['Imobiliária Cais','Pet Farol','Estúdio Nave'],
+    fabio:['Clínica Aurora','Padaria Trigal','Dr. Benício'],
+    wad:['Loja Maré','Academia Pulso','Café Brisa','Ótica Lume'],
+    wide:['Imobiliária Cais','Pet Farol','Estúdio Nave'],
   };
   const titulos = ['Reels bastidores','Corte podcast','Depoimento cliente','Anúncio promoção','Vídeo institucional','Reels dica rápida','Chamada evento','Tutorial produto'];
 
-  const videos = {orla:{}, norte:{}, vega:{}};
+  const videos = {fabio:{}, wad:{}, wide:{}};
   const lancar = (cid, aba, data, qtd) => {
     const c = clients.find(x => x.id === cid);
     const rows = videos[cid][aba] || (videos[cid][aba] = []);
@@ -67,9 +67,9 @@ function estadoInventado(){
   for(let d = 1; d <= ultimoDiaAnt; d++){
     const dt = new Date(antD.getFullYear(), antD.getMonth(), d);
     if(ehDomingo(dt)) continue;
-    if(rnd() < .55) lancar('orla', ymAnt, dt, 1);
-    if(d >= 8)  lancar('norte', ymAnt, dt, 1 + Math.floor(rnd() * 3));
-    if(d >= 5 && rnd() < .8) lancar('vega', ymAnt, dt, 1 + Math.floor(rnd() * 2));
+    if(rnd() < .55) lancar('fabio', ymAnt, dt, 1);
+    if(d >= 8)  lancar('wad', ymAnt, dt, 1 + Math.floor(rnd() * 3));
+    if(d >= 5 && rnd() < .8) lancar('wide', ymAnt, dt, 1 + Math.floor(rnd() * 2));
   }
   // este mes, ate ontem. Norte e Vega ainda lancam uns dias na aba do mes
   // passado (fecham dia 8 e dia 4): e o caso "Fora daqui" do cartao da meta.
@@ -77,30 +77,30 @@ function estadoInventado(){
   for(let d = 1; d < dia; d++){
     const dt = new Date(ano, mes, d);
     if(ehDomingo(dt)) continue;
-    if(rnd() < .7) lancar('orla', ym, dt, 1 + Math.floor(rnd() * 2));
-    lancar('norte', d < fechaNorte ? ymAnt : ym, dt, 2 + Math.floor(rnd() * 4));
-    if(rnd() < .85) lancar('vega', d < fechaVega ? ymAnt : ym, dt, 1 + Math.floor(rnd() * 3));
+    if(rnd() < .7) lancar('fabio', ym, dt, 1 + Math.floor(rnd() * 2));
+    lancar('wad', d < fechaNorte ? ymAnt : ym, dt, 2 + Math.floor(rnd() * 4));
+    if(rnd() < .85) lancar('wide', d < fechaVega ? ymAnt : ym, dt, 1 + Math.floor(rnd() * 3));
   }
 
   const soma = (cid, aba) => (videos[cid][aba] || []).reduce((s, r) => s + r.valor, 0);
 
   // notas: ano passado inteiro, este ano ate o mes passado (uma por cliente)
   const notas = {[String(ano - 1)]: [], [String(ano)]: []};
-  const nomeNota = {orla:'ORLA FILMES', norte:'NORTE SOCIAL', vega:'VEGA STUDIO'};
+  const nomeNota = {fabio:'ORLA FILMES', wad:'NORTE SOCIAL', wide:'VEGA STUDIO'};
   for(let m = 0; m < 12; m++){
-    ['orla','norte','vega'].forEach((cid, i) => {
+    ['fabio','wad','wide'].forEach((cid, i) => {
       if(rnd() < .12) return;
       notas[String(ano - 1)].push({id: id('n'), empresa: nomeNota[cid], data: m % 4 === 3 ? '' : `${ano - 1}-${pad(m + 1)}-${pad(3 + i * 4)}`, valor: 1400 + Math.round(rnd() * 16) * 100});
     });
   }
   for(let m = 0; m < mes - 1; m++){
-    ['orla','norte','vega'].forEach((cid, i) => {
+    ['fabio','wad','wide'].forEach((cid, i) => {
       notas[String(ano)].push({id: id('n'), empresa: nomeNota[cid], data: `${ano}-${pad(m + 1)}-${pad(2 + i * 3)}`, valor: 1500 + Math.round(rnd() * 14) * 100});
     });
   }
 
   // fechamentos do mes passado (cada um com a nota dele)
-  const fechamentos = {orla:{}, norte:{}, vega:{}};
+  const fechamentos = {fabio:{}, wad:{}, wide:{}};
   const fechar = (cid, quando) => {
     const valor = soma(cid, ymAnt);
     if(!valor) return;
@@ -109,9 +109,9 @@ function estadoInventado(){
     notas[String(quando.getFullYear())].push({id: nid, empresa: clients.find(c => c.id === cid).nome, data: iso(quando), valor});
     fechamentos[cid][ymAnt] = {data: iso(quando), notaId: nid, valor};
   };
-  fechar('orla', new Date(ano, mes, 0));
-  if(dia > fechaVega && fechaVega > 0)  fechar('vega', new Date(ano, mes, fechaVega));
-  if(dia > fechaNorte && fechaNorte > 0) fechar('norte', new Date(ano, mes, fechaNorte));
+  fechar('fabio', new Date(ano, mes, 0));
+  if(dia > fechaVega && fechaVega > 0)  fechar('wide', new Date(ano, mes, fechaVega));
+  if(dia > fechaNorte && fechaNorte > 0) fechar('wad', new Date(ano, mes, fechaNorte));
 
   return {
     business: {
@@ -120,7 +120,7 @@ function estadoInventado(){
     },
     meiLimiteAnual: 81000,
     clients,
-    clientOrder: ['orla','norte','vega'],
+    clientOrder: ['fabio','wad','wide'],
     videos,
     notas,
     notasYears: [String(ano - 1), String(ano)],

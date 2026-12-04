@@ -5,6 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { mergeState, deepEq, diffState, pareceEstado } from "./sync.js";
 import { sessaoAtual, mostrarLogin, sair, emailMascarado } from "./login.js";
 import * as P from "./puro.js";
+import { lancarDoStudio, desfazerDoStudio, repararLancados } from "./studio.js";
 import { localISO, addDays, shiftYm, ymDiff, parseBRL, centavos, esc, initials } from "./puro.js";
 import { criarFetchComLimite, comLimite, LIMITE_LEITURA_MS, LIMITE_GRAVACAO_MS, FOLGA_MS } from "./rede.js";
 
@@ -447,6 +448,10 @@ function migrateState(st = state){
   if(!st.fechamentos || typeof st.fechamentos!=='object') st.fechamentos = {};
   // orcamentos (2026-09-29): lista nova, so acrescenta
   if(!Array.isArray(st.orcamentos)) st.orcamentos = [];
+  // livro dos videos lancados sozinhos pelo Studio de producao (2026-12-04): campo novo, so acrescenta.
+  // O conserto so tira a copia repetida de um video automatico que caiu em duas abas (ver studio.js).
+  if(!st.lancadosStudio || typeof st.lancadosStudio!=='object') st.lancadosStudio = {};
+  repararLancados(st);
 }
 
 // Fila serializada de gravação: só existe uma gravação em andamento por vez;
@@ -3703,4 +3708,53 @@ async function boot(){
     }, 150);
   });
 }
+
+/* ---------------- lançamento automático pedido pelo Studio de produção (2026-12-04) ----------------
+   Quando o Ritmo roda dentro do Studio (num quadro), o Studio pode pedir, por recado entre as duas páginas:
+     estado   → se os dados já carregaram e o livro do que já foi lançado
+     lancar   → lançar vídeos aprovados (um por pedido); "forcar" = o Joel pediu pelo botão
+     desfazer → tirar um lançamento automático
+   O Studio NUNCA lê nem grava os dados: quem muda o estado é o Ritmo, aqui, e grava pelo persist() de sempre
+   (caixa de saída, gravação condicional, junção, cofre). Sem os dados carregados, nada é lançado.
+   Só vale recado da página de fora, do mesmo endereço do Ritmo (em teste, também do servidor de teste do Studio).
+   Aberto sozinho (fora do Studio), nada disto existe. */
+const DONOS_DO_RECADO = [location.origin, ...(import.meta.env.DEV ? ['http://localhost:5196'] : [])];
+if(window.self !== window.top) window.addEventListener('message', async (ev) => {
+  const m = ev.data;
+  if(!m || m.para !== 'ritmo-studio' || ev.source !== window.parent || !DONOS_DO_RECADO.includes(ev.origin)) return;
+  const responder = (r) => {
+    const pronto = !!(appCarregado && state);
+    try{ ev.source.postMessage({ de: 'ritmo-studio', n: m.n, pronto, ...(pronto ? { livro: state.lancadosStudio || {} } : {}), ...r }, ev.origin); }catch(x){}
+  };
+  if(!appCarregado || !state){ responder({ ok: false, motivo: 'o Ritmo ainda não carregou os dados' }); return; }
+  try{
+    if(m.tipo === 'estado'){ responder({ ok: true }); return; }
+    if(m.tipo === 'lancar'){
+      const pedidos = Array.isArray(m.pedidos) ? m.pedidos.slice(0, 30) : [];
+      try{ await puxarSeMudou(); }catch(x){} // antes de lançar, pega o que outro aparelho já gravou (se não há edição aqui)
+      if(!appCarregado || !state){ responder({ ok: false, motivo: 'o Ritmo ainda não carregou os dados' }); return; }
+      refreshToday();
+      const atual = monthKey(REAL_YEAR, REAL_MONTH);
+      const feitos = [], falhas = [];
+      for(const p of pedidos){
+        const r = lancarDoStudio(state, p, { atual, forcar: m.forcar === true });
+        if(!r.ok) falhas.push({ chave: p && p.chave, motivo: r.motivo });
+        else if(r.feito) feitos.push(p.chave);
+      }
+      if(feitos.length){ persist(); renderQuandoPuder(); }
+      responder({ ok: true, feitos, falhas });
+      return;
+    }
+    if(m.tipo === 'desfazer'){
+      const r = desfazerDoStudio(state, String(m.chave || ''));
+      if(r.ok && r.removido !== undefined){ persist(); renderQuandoPuder(); }
+      responder(r.ok ? { ok: true } : { ok: false, motivo: r.motivo });
+      return;
+    }
+    responder({ ok: false, motivo: 'pedido desconhecido' });
+  }catch(e){
+    console.error('Falha no pedido do Studio', e);
+    responder({ ok: false, motivo: 'o Ritmo não conseguiu atender agora' });
+  }
+});
 boot();

@@ -1,0 +1,123 @@
+// Lançamento automático pedido pelo Studio de produção: só acrescenta, nunca duplica, e junta sem conflito
+// quando dois aparelhos lançam o mesmo vídeo. Dados inventados.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { lancarDoStudio, desfazerDoStudio, repararLancados, pedidoLimpo, idDoLancamento } from '../src/studio.js';
+import { mergeState } from '../src/sync.js';
+
+const base = () => ({
+  business: { nomeFantasia: 'Teste' },
+  clients: [
+    { id: 'alfa', nome: 'ALFA LTDA', valorPadrao: 50, tipo: 'fixo', diaFechamento: 4, cnpj: '' },
+    { id: 'beta', nome: 'BETA LTDA', valorPadrao: 70, tipo: 'fixo', diaFechamento: 0, cnpj: '' },
+  ],
+  clientOrder: ['alfa', 'beta'],
+  videos: { alfa: { '2031-02': [{ id: 'v1', headline: 'semana 01', subcliente: 'Fulana', data: '2031-02-10', valor: 50 }], '2031-03': [{ id: 'v2', headline: 'semana 02', subcliente: 'Fulana', data: '2031-03-02', valor: 50 }] } },
+  fechamentos: { alfa: { '2031-02': { data: '2031-03-04', valor: 50, notaId: 'n1' } } },
+  notas: { '2031': [] }, notasYears: ['2031'], metas: {}, orcamentos: [],
+});
+const pedido = (extra = {}) => ({ chave: 'fulana-mar-s03', cliente: 'alfa', headline: 'semana 03', subcliente: 'Fulana', data: '2031-03-15', longo: false, ...extra });
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+test('lança na aba em aberto do cliente, com o valor do cadastro, e anota no livro', () => {
+  const st = base();
+  const r = lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  assert.equal(r.ok, true); assert.equal(r.feito, true);
+  assert.deepEqual(st.videos.alfa['2031-03'].at(-1), { id: 'v_st_fulana-mar-s03', headline: 'semana 03', subcliente: 'Fulana', data: '2031-03-15', valor: 50 });
+  assert.deepEqual(st.lancadosStudio['fulana-mar-s03'], { cliente: 'alfa', ym: '2031-03', id: 'v_st_fulana-mar-s03', headline: 'semana 03', subcliente: 'Fulana', valor: 50, data: '2031-03-15' });
+});
+
+test('só acrescenta: tudo o que já existia continua idêntico', () => {
+  const st = base(), antes = clone(st);
+  lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  assert.deepEqual(st.videos.alfa['2031-02'], antes.videos.alfa['2031-02']);
+  assert.deepEqual(st.videos.alfa['2031-03'].slice(0, 1), antes.videos.alfa['2031-03']);
+  assert.deepEqual(st.clients, antes.clients); assert.deepEqual(st.fechamentos, antes.fechamentos);
+  assert.deepEqual(st.notas, antes.notas); assert.deepEqual(st.business, antes.business);
+});
+
+test('o mesmo vídeo nunca entra duas vezes (nem depois de alteração, nem pedindo de novo)', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  const r = lancarDoStudio(st, pedido({ headline: 'semana 03 v02' }), { atual: '2031-04' });
+  assert.equal(r.repetido, true);
+  assert.equal(st.videos.alfa['2031-03'].filter((x) => x.id === 'v_st_fulana-mar-s03').length, 1);
+  assert.equal(st.videos.alfa['2031-04'], undefined);
+});
+
+test('vídeo longo: valor do cadastro + 5', () => {
+  const st = base();
+  lancarDoStudio(st, pedido({ longo: true, headline: 'vídeo maior de 2 minutos · semana 03' }), { atual: '2031-03' });
+  assert.equal(st.videos.alfa['2031-03'].at(-1).valor, 55);
+});
+
+test('cliente sem vídeo nem fechamento: entra no mês atual; cliente fora do cadastro e pedido torto: não lança nada', () => {
+  const st = base(), antes = clone(st);
+  assert.equal(lancarDoStudio(st, pedido({ cliente: 'gama' }), { atual: '2031-03' }).ok, false);
+  assert.equal(lancarDoStudio(st, pedido({ chave: '../x' }), { atual: '2031-03' }).ok, false);
+  assert.equal(lancarDoStudio(st, pedido({ data: '15/03' }), { atual: '2031-03' }).ok, false);
+  assert.equal(lancarDoStudio(st, pedido({ headline: '   ' }), { atual: '2031-03' }).ok, false);
+  assert.equal(lancarDoStudio(st, null, { atual: '2031-03' }).ok, false);
+  assert.deepEqual(st.videos, antes.videos);
+  const r = lancarDoStudio(st, pedido({ cliente: 'beta', chave: 'ciclana-1' }), { atual: '2031-03' });
+  assert.equal(r.registro.ym, '2031-03'); assert.equal(st.videos.beta['2031-03'][0].valor, 70);
+});
+
+test('pedido: texto limpo (sem quebra de linha, no máximo 120 letras)', () => {
+  const p = pedidoLimpo(pedido({ headline: ' semana\n03 ', subcliente: 'x'.repeat(300) }));
+  assert.equal(p.headline, 'semana 03'); assert.equal(p.subcliente.length, 120);
+  assert.equal(idDoLancamento('abc-1'), 'v_st_abc-1');
+});
+
+test('desfazer tira o vídeo e marca no livro; sozinho não volta, pelo botão volta', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  const d = desfazerDoStudio(st, 'fulana-mar-s03');
+  assert.equal(d.removido, true);
+  assert.equal(st.videos.alfa['2031-03'].some((x) => x.id === 'v_st_fulana-mar-s03'), false);
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].desfeito, true);
+  assert.equal(lancarDoStudio(st, pedido(), { atual: '2031-03' }).repetido, true);            // sozinho: não relança
+  assert.equal(st.videos.alfa['2031-03'].some((x) => x.id === 'v_st_fulana-mar-s03'), false);
+  assert.equal(lancarDoStudio(st, pedido(), { atual: '2031-03', forcar: true }).feito, true);  // pelo botão: relança
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].desfeito, undefined);
+  assert.equal(desfazerDoStudio(st, 'nao-existe').ok, false);
+});
+
+test('desfazer não toca em vídeo lançado à mão', () => {
+  const st = base(); lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  desfazerDoStudio(st, 'fulana-mar-s03');
+  assert.deepEqual(st.videos.alfa['2031-03'].map((x) => x.id), ['v2']);
+  assert.deepEqual(st.videos.alfa['2031-02'].map((x) => x.id), ['v1']);
+});
+
+test('dois aparelhos lançam o MESMO vídeo ao mesmo tempo: a junção fica com um só, sem conflito', () => {
+  const b = base(), l = base(), r = base();
+  lancarDoStudio(l, pedido(), { atual: '2031-03' });
+  lancarDoStudio(r, pedido(), { atual: '2031-03' });
+  const { merged, conflitos } = mergeState(b, l, r);
+  assert.equal(conflitos.length, 0);
+  assert.equal(merged.videos.alfa['2031-03'].filter((x) => x.id === 'v_st_fulana-mar-s03').length, 1);
+  assert.equal(Object.keys(merged.lancadosStudio).length, 1);
+});
+
+test('um aparelho lança um vídeo e o outro lança outro: os dois ficam, e um lançamento à mão no meio não se perde', () => {
+  const b = base(), l = base(), r = base();
+  lancarDoStudio(l, pedido(), { atual: '2031-03' });
+  lancarDoStudio(r, pedido({ chave: 'beltrana-mar-s01', headline: 'semana 01', subcliente: 'Beltrana' }), { atual: '2031-03' });
+  r.videos.alfa['2031-03'].push({ id: 'vMao', headline: 'à mão', subcliente: 'Fulana', data: '2031-03-16', valor: 50 });
+  const { merged, conflitos } = mergeState(b, l, r);
+  assert.equal(conflitos.length, 0);
+  assert.deepEqual(merged.videos.alfa['2031-03'].map((x) => x.id).sort(), ['v2', 'vMao', 'v_st_beltrana-mar-s01', 'v_st_fulana-mar-s03'].sort());
+  assert.equal(Object.keys(merged.lancadosStudio).length, 2);
+});
+
+test('conserto: o mesmo vídeo automático em duas abas (aparelho com período velho) fica só na aba do livro', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  st.videos.alfa['2031-02'].push({ ...st.videos.alfa['2031-03'].at(-1) }); // a cópia que veio do outro aparelho
+  assert.equal(repararLancados(st), 1);
+  assert.deepEqual(st.videos.alfa['2031-02'].map((x) => x.id), ['v1']);
+  assert.equal(st.videos.alfa['2031-03'].filter((x) => x.id === 'v_st_fulana-mar-s03').length, 1);
+  assert.equal(repararLancados(st), 0);
+  assert.equal(repararLancados(base()), 0); // sem livro: não faz nada
+});
