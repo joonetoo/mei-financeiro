@@ -102,3 +102,17 @@ export function repararLancados(st){
   }
   return tirados;
 }
+
+// (2026-12-05) Um lançamento pedido pelo Studio só pode acontecer quando há CERTEZA de que os dados deste aparelho são
+// os da nuvem naquele instante. Em 04/12 um celular com dados guardados de antes (e o app antigo) lançou de novo 5
+// vídeos que o computador já tinha lançado: não duplicou nem mudou valor (o id é o mesmo), mas trocou o nome e gerou
+// uma cópia de conflito. Conta pura, com teste: devolve true só se
+//   · os dados já carregaram; · não há edição daqui ainda indo para a nuvem (dirty/saving);
+//   · o carimbo lido da nuvem AGORA existe e é igual ao da versão que este aparelho tem.
+// Qualquer dúvida (leitura falhou, carimbo diferente, nunca sincronizou) = false: o Ritmo não lança e o Studio tenta depois.
+export function nuvemEmDia({ temEstado, dirty, saving, carimboNuvem, carimboDaqui } = {}){
+  if(!temEstado || dirty || saving) return false;
+  const n = Date.parse(carimboNuvem), d = Date.parse(carimboDaqui);
+  if(!Number.isFinite(n) || !Number.isFinite(d)) return false;
+  return n === d;
+}

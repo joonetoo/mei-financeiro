@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { mergeState, deepEq, diffState, pareceEstado } from "./sync.js";
 import { sessaoAtual, mostrarLogin, sair, emailMascarado } from "./login.js";
 import * as P from "./puro.js";
-import { lancarDoStudio, desfazerDoStudio, repararLancados } from "./studio.js";
+import { lancarDoStudio, desfazerDoStudio, repararLancados, nuvemEmDia } from "./studio.js";
 import { localISO, addDays, shiftYm, ymDiff, parseBRL, centavos, esc, initials } from "./puro.js";
 import { criarFetchComLimite, comLimite, LIMITE_LEITURA_MS, LIMITE_GRAVACAO_MS, FOLGA_MS } from "./rede.js";
 
@@ -3718,6 +3718,23 @@ async function boot(){
    (caixa de saída, gravação condicional, junção, cofre). Sem os dados carregados, nada é lançado.
    Só vale recado da página de fora, do mesmo endereço do Ritmo (em teste, também do servidor de teste do Studio).
    Aberto sozinho (fora do Studio), nada disto existe. */
+// Os dados daqui são os da nuvem neste instante? (só leitura; ver nuvemEmDia em studio.js)
+async function nuvemConferidaAgora(){
+  const emDia = (carimbo) => nuvemEmDia({ temEstado: !!(appCarregado && state), dirty, saving, carimboNuvem: carimbo, carimboDaqui: lastSyncedAt });
+  try{
+    if(!appCarregado || !state || dirty || saving) return false;
+    let s = await window.storage.getStamp(STORAGE_KEY);
+    if(!s || s.failed || !s.updatedAt) return false;
+    if(emDia(s.updatedAt)) return true;
+    await puxarSeMudou(); // há versão mais nova na nuvem: traz (ele mesmo não troca nada se houver edição daqui)
+    s = await window.storage.getStamp(STORAGE_KEY);
+    if(!s || s.failed || !s.updatedAt) return false;
+    return emDia(s.updatedAt);
+  }catch(e){
+    console.error('Falha ao conferir a nuvem antes de lançar', e);
+    return false;
+  }
+}
 const DONOS_DO_RECADO = [location.origin, ...(import.meta.env.DEV ? ['http://localhost:5196'] : [])];
 if(window.self !== window.top) window.addEventListener('message', async (ev) => {
   const m = ev.data;
@@ -3731,7 +3748,14 @@ if(window.self !== window.top) window.addEventListener('message', async (ev) => 
     if(m.tipo === 'estado'){ responder({ ok: true }); return; }
     if(m.tipo === 'lancar'){
       const pedidos = Array.isArray(m.pedidos) ? m.pedidos.slice(0, 30) : [];
-      try{ await puxarSeMudou(); }catch(x){} // antes de lançar, pega o que outro aparelho já gravou (se não há edição aqui)
+      // (2026-12-05) Só lança com a CERTEZA de que estes dados são os da nuvem agora: lê o carimbo, busca a versão
+      // nova se houver e confere de novo. Se a leitura falha, se há edição daqui ainda subindo ou se o carimbo não
+      // bate, NÃO lança: responde "depois" e o Studio tenta de novo sozinho. Antes ele seguia com o que tinha
+      // guardado, e um aparelho com dados velhos relançou vídeos que outro já tinha lançado (04/12, 20:59).
+      if(!(await nuvemConferidaAgora())){
+        responder({ ok: false, depois: true, motivo: 'não consegui conferir a nuvem agora; tento de novo em instantes' });
+        return;
+      }
       if(!appCarregado || !state){ responder({ ok: false, motivo: 'o Ritmo ainda não carregou os dados' }); return; }
       refreshToday();
       const atual = monthKey(REAL_YEAR, REAL_MONTH);
@@ -3746,6 +3770,8 @@ if(window.self !== window.top) window.addEventListener('message', async (ev) => 
       return;
     }
     if(m.tipo === 'desfazer'){
+      // desfazer também só com os dados em dia (senão um aparelho com dados velhos tiraria o que não devia)
+      if(!(await nuvemConferidaAgora())){ responder({ ok: false, depois: true, motivo: 'não consegui conferir a nuvem agora; tente de novo em instantes' }); return; }
       const r = desfazerDoStudio(state, String(m.chave || ''));
       if(r.ok && r.removido !== undefined){ persist(); renderQuandoPuder(); }
       responder(r.ok ? { ok: true } : { ok: false, motivo: r.motivo });

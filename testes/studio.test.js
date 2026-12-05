@@ -121,3 +121,21 @@ test('conserto: o mesmo vídeo automático em duas abas (aparelho com período v
   assert.equal(repararLancados(st), 0);
   assert.equal(repararLancados(base()), 0); // sem livro: não faz nada
 });
+
+// ---- (2026-12-05) só lança com a certeza de que os dados daqui são os da nuvem agora ----
+import { nuvemEmDia } from '../src/studio.js';
+test('nuvemEmDia: só é true com dados carregados, sem edição pendente e carimbo igual ao da nuvem', () => {
+  const ok = { temEstado: true, dirty: false, saving: false, carimboNuvem: '2026-12-04T23:59:17.625+00:00', carimboDaqui: '2026-12-04T23:59:17.625Z' };
+  assert.equal(nuvemEmDia(ok), true);
+  assert.equal(nuvemEmDia({ ...ok, temEstado: false }), false);
+  assert.equal(nuvemEmDia({ ...ok, dirty: true }), false);
+  assert.equal(nuvemEmDia({ ...ok, saving: true }), false);
+});
+test('nuvemEmDia: qualquer dúvida é "não" (leitura falhou, carimbo diferente, nunca sincronizou)', () => {
+  const base = { temEstado: true, dirty: false, saving: false };
+  assert.equal(nuvemEmDia({ ...base, carimboNuvem: null, carimboDaqui: '2026-12-04T23:59:17.625Z' }), false); // a leitura da nuvem falhou
+  assert.equal(nuvemEmDia({ ...base, carimboNuvem: '2026-12-04T23:59:17.625Z', carimboDaqui: null }), false); // este aparelho nunca sincronizou
+  assert.equal(nuvemEmDia({ ...base, carimboNuvem: '2026-12-04T23:59:17.625Z', carimboDaqui: '2026-12-04T18:49:15.000Z' }), false); // o caso do celular em 04/12
+  assert.equal(nuvemEmDia({ ...base, carimboNuvem: 'lixo', carimboDaqui: 'lixo' }), false);
+  assert.equal(nuvemEmDia(), false);
+});
