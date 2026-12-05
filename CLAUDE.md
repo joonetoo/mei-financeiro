@@ -190,7 +190,7 @@ do navegador ficam velhas depois de qualquer clique — buscar de novo a cada pa
 
 **Ícone:** o original (`icone MEI.jpg`) não existe mais no Mac; o ícone atual é o SVG `RITMO_ICONE` em `src/main.js`.
 
-**Histórico de lançamentos (2026-12-05, ramo `historico`, NÃO publicado):** tela nova entre Lançamentos e Orçamentos
+**Histórico de lançamentos (2026-12-05, publicado dentro do Studio às 19h00):** tela nova entre Lançamentos e Orçamentos
 (`ui.tab = 'HISTORICO'`, mockup aprovado: claude.ai/artifact/6oKczj287YMVnPEzD7BhxY). Tudo o que entrou, do mais novo
 para o mais antigo, com a hora (à mão: tirada do id `v_<base36>_…`; Studio: `lancadoEm` do livro ou, nos antigos, a
 linha do cofre lida por `storage.lerCofre`, só `quando/aparelho/resumo`), de onde veio (Manual, Studio, Studio forçado,
