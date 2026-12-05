@@ -21,10 +21,10 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 
 test('lança na aba em aberto do cliente, com o valor do cadastro, e anota no livro', () => {
   const st = base();
-  const r = lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  const r = lancarDoStudio(st, pedido(), { atual: '2031-03', agora: '2031-03-15T13:00:00.000Z' });
   assert.equal(r.ok, true); assert.equal(r.feito, true);
   assert.deepEqual(st.videos.alfa['2031-03'].at(-1), { id: 'v_st_fulana-mar-s03', headline: 'semana 03', subcliente: 'Fulana', data: '2031-03-15', valor: 50 });
-  assert.deepEqual(st.lancadosStudio['fulana-mar-s03'], { cliente: 'alfa', ym: '2031-03', id: 'v_st_fulana-mar-s03', headline: 'semana 03', subcliente: 'Fulana', valor: 50, data: '2031-03-15' });
+  assert.deepEqual(st.lancadosStudio['fulana-mar-s03'], { cliente: 'alfa', ym: '2031-03', id: 'v_st_fulana-mar-s03', headline: 'semana 03', subcliente: 'Fulana', valor: 50, data: '2031-03-15', lancadoEm: ['2031-03-15T13:00:00.000Z'], origem: 'auto' });
 });
 
 test('só acrescenta: tudo o que já existia continua idêntico', () => {

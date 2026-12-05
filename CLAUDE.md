@@ -190,6 +190,19 @@ do navegador ficam velhas depois de qualquer clique — buscar de novo a cada pa
 
 **Ícone:** o original (`icone MEI.jpg`) não existe mais no Mac; o ícone atual é o SVG `RITMO_ICONE` em `src/main.js`.
 
+**Histórico de lançamentos (2026-12-05, ramo `historico`, NÃO publicado):** tela nova entre Lançamentos e Orçamentos
+(`ui.tab = 'HISTORICO'`, mockup aprovado: claude.ai/artifact/6oKczj287YMVnPEzD7BhxY). Tudo o que entrou, do mais novo
+para o mais antigo, com a hora (à mão: tirada do id `v_<base36>_…`; Studio: `lancadoEm` do livro ou, nos antigos, a
+linha do cofre lida por `storage.lerCofre`, só `quando/aparelho/resumo`), de onde veio (Manual, Studio, Studio forçado,
+Desfeito) e o aviso de "repetido"/"conferir". Contas em `src/historico.js` (testes `testes/historico.test.js`).
+Campos novos, só acrescentam: no livro `lancadoEm: [iso]`, `origem` ('auto'|'forcado'), `titulo`, `criado`,
+`desfeitoEm: [iso]` (listas para dois aparelhos não darem conflito); `state.naoRepetidos[par] = true` ("Não é
+repetido"). Botões: Abrir em Lançamentos (só navega), Desfazer o do Studio (dois toques + Desfazer de 10 s, pelo
+`desfazerDoStudio`), Não é repetido (Desfazer de 10 s). Regras do repetido: mesmo cliente, mesma aba, mesmo cliente
+final; mesmo número = repetido (só com o mês do lote de um lado = conferir); dois à mão só no mesmo dia; versões
+diferentes ("v01"/"v02") e nome que é só data (Fábio "03 12") não contam; Studio × à mão sem número dos dois lados =
+conferir; à mão de antes de o vídeo nascer no Studio (`criado`) não conta.
+
 
 ---
 

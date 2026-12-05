@@ -34,6 +34,8 @@ function estadoInventado(){
   const rnd = sorteador(20261113);
   let seq = 0;
   const id = p => `${p}_falso_${pad(++seq)}`;
+  // video lancado a mao: o id leva a hora em que o botao criou a linha (como o uid('v') de verdade); o Historico le dai
+  const idComHora = dt => `v_${(dt.getTime() + Math.floor(9 * 3600e3 + rnd() * 11 * 3600e3)).toString(36)}_f${pad(++seq)}`;
 
   const clients = [
     {id:'fabio',  nome:'ORLA FILMES PRODUÇÕES AUDIOVISUAIS LTDA', valorPadrao:70, tipo:'fixo', diaFechamento:0, cnpj:'11.222.333/0001-81'},
@@ -53,7 +55,7 @@ function estadoInventado(){
     const rows = videos[cid][aba] || (videos[cid][aba] = []);
     for(let i = 0; i < qtd; i++){
       rows.push({
-        id: id('v'),
+        id: idComHora(data),
         headline: `${titulos[Math.floor(rnd() * titulos.length)]} ${pad(rows.length + 1)}`,
         subcliente: finais[cid][Math.floor(rnd() * finais[cid].length)],
         data: iso(data),
@@ -81,6 +83,29 @@ function estadoInventado(){
     lancar('wad', d < fechaNorte ? ymAnt : ym, dt, 2 + Math.floor(rnd() * 4));
     if(rnd() < .85) lancar('wide', d < fechaVega ? ymAnt : ym, dt, 1 + Math.floor(rnd() * 3));
   }
+
+  // Historico de lancamentos: uns lancados pelo Studio (o livro), um forcado, um desfeito, um antigo sem hora no livro
+  // (a hora vem do cofre de mentira) e pares que parecem repetidos (inventados, so para ver a tela)
+  const lancadosStudio = {};
+  const em = (d, h, m) => new Date(ano, mes, d, h, m).toISOString();
+  const ontem = Math.max(1, dia - 1), antes = Math.max(1, dia - 3);
+  const doStudio = (slug, cid, headline, subcliente, d, extra = {}) => {
+    const c = clients.find(x => x.id === cid);
+    const reg = {cliente: cid, ym, id: `v_st_${slug}`, headline, subcliente, valor: c.valorPadrao, data: iso(new Date(ano, mes, d)), ...extra};
+    lancadosStudio[slug] = reg;
+    if(!reg.desfeito) (videos[cid][ym] || (videos[cid][ym] = [])).push({id: reg.id, headline, subcliente, data: reg.data, valor: reg.valor});
+  };
+  (videos.wad[ym] || (videos.wad[ym] = [])).push({id: `v_${new Date(ano, mes, antes, 14, 2).getTime().toString(36)}_fman8`, headline: 'Vídeo 8', subcliente: 'Loja Maré', data: iso(new Date(ano, mes, antes)), valor: 40});
+  (videos.wide[ym] || (videos.wide[ym] = [])).push({id: `v_${new Date(ano, mes, ontem, 16, 5).getTime().toString(36)}_fmans3`, headline: 'Semana 03', subcliente: 'Pet Farol', data: iso(new Date(ano, mes, ontem)), valor: 50});
+  doStudio('loja-mare-08', 'wad', 'Vídeo 08', 'Loja Maré', dia, {lancadoEm: [em(dia, 10, 41)], origem: 'forcado', titulo: 'NORTE · Loja Maré · Vídeo 08 (alterações)'});
+  doStudio('pet-farol-jan-s03', 'wide', 'jan S03', 'Pet Farol', dia, {lancadoEm: [em(dia, 9, 58)], origem: 'auto', titulo: 'VEGA · Pet Farol (jan S03)'});
+  doStudio('nave-dez-s04', 'wide', 'dez S04', 'Estúdio Nave', dia, {lancadoEm: [em(dia, 8, 30)], origem: 'auto', titulo: 'VEGA · Estúdio Nave (dez S04)'});
+  doStudio('pulso-telao', 'wad', 'Vídeo telão', 'Academia Pulso', dia, {lancadoEm: [em(dia, 11, 20)], origem: 'auto', desfeito: true, desfeitoEm: [em(dia, 11, 33)], titulo: 'NORTE · Academia Pulso · Vídeo telão (ajustes)'});
+  doStudio('brisa-09', 'wad', 'vídeo 9', 'Café Brisa', ontem); // antigo: sem hora no livro
+  const cofreFalso = [
+    {quando: em(ontem, 22, 19), aparelho: 'computador', resumo: `videos/wad/${ym}/#v_st_brisa-09 · lancadosStudio/brisa-09/cliente · lancadosStudio/brisa-09/ym (+4)`},
+    {quando: new Date(ano, mes, antes, 14, 2, 20).toISOString(), aparelho: 'celular', resumo: `videos/wad/${ym}/#${videos.wad[ym].find(v => v.subcliente === 'Loja Maré' && v.headline === 'Vídeo 8').id}`},
+  ];
 
   const soma = (cid, aba) => (videos[cid][aba] || []).reduce((s, r) => s + r.valor, 0);
 
@@ -126,6 +151,8 @@ function estadoInventado(){
     notasYears: [String(ano - 1), String(ano)],
     metas: {[ymAnt]: 7500, [ym]: 8000},
     fechamentos,
+    lancadosStudio,
+    __cofreFalso: cofreFalso,
     orcamentos: [{
       id:'o_falso_01', numero:`${ano}-001`, data: iso(new Date(ano, mes, Math.max(1, dia - 3))), status:'enviado',
       cliente:'Restaurante Enseada', projeto:'Vídeo de inauguração',
@@ -142,7 +169,10 @@ function estadoInventado(){
 // existeComPrefixo, historico, set), mas tudo num Map dentro da aba.
 export function criarNuvemFalsa(chave){
   const linhas = new Map();
-  linhas.set(chave, {data: JSON.stringify(estadoInventado()), updated_at: new Date().toISOString()});
+  const inventado = estadoInventado();
+  const cofre = inventado.__cofreFalso || [];
+  delete inventado.__cofreFalso;
+  linhas.set(chave, {data: JSON.stringify(inventado), updated_at: new Date().toISOString()});
   return {
     falsa: true,
     async get(key){
@@ -167,6 +197,12 @@ export function criarNuvemFalsa(chave){
       return [...linhas.keys()].some(k => k.startsWith(prefixo));
     },
     async historico(){ /* o cofre de verdade nao e tocado */ },
+    // o cofre de mentira (so leitura), para o Historico de lancamentos; window.__cofreFalha = true simula a falha
+    async lerCofre(key, desde, ate){
+      await new Promise(r => setTimeout(r, 400));
+      if(window.__cofreFalha) throw new Error('cofre de mentira fora do ar');
+      return cofre.filter(l => key === chave && l.quando >= desde && l.quando < ate);
+    },
     async set(key, value){
       linhas.set(key, {data: value, updated_at: new Date().toISOString()});
     },

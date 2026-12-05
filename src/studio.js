@@ -6,8 +6,11 @@
 // - Só ACRESCENTA: um vídeo novo na aba em aberto do cliente, e uma linha no "livro" (state.lancadosStudio) dizendo
 //   que aquele vídeo do Studio já foi lançado. Nada do que existe é alterado.
 // - O livro é o que impede lançar duas vezes: vale para qualquer aparelho e para alteração depois da entrega.
-// - Tudo aqui é DETERMINÍSTICO (o id do vídeo sai da chave do Studio; a linha do livro não leva hora): se dois
-//   aparelhos lançarem o mesmo vídeo ao mesmo tempo, a junção vê duas coisas idênticas e fica uma só, sem conflito.
+// - O vídeo é DETERMINÍSTICO (o id sai da chave do Studio): se dois aparelhos lançarem o mesmo vídeo ao mesmo tempo,
+//   a junção vê duas coisas idênticas e fica uma só, sem conflito. A hora (Histórico, 2026-12-05) vai numa LISTA
+//   (`lancadoEm: [hora]`, `desfeitoEm: [hora]`): a junção soma listas sem conflito; o Histórico usa a mais antiga.
+//   Campos do Histórico, todos só acrescentados (linha antiga sem eles continua valendo): `lancadoEm`, `origem`
+//   ('auto' ou 'forcado' = o Joel pediu pelo botão), `titulo` (o nome no Studio), `criado`, `desfeitoEm`.
 // - O valor é o padrão do cadastro do cliente. Vídeo "longo" (Wide com mais de 2 minutos): padrão + R$ 5.
 // - Avulso (2026-12-05): pedido com cliente "avulso" vai para a aba esporádica "Avulsos" (id fixo `avulsos`, criada
 //   aqui na primeira vez, só acrescentando) com o valor que o Joel digitou no Studio. O livro guarda o código do avulso.
@@ -36,7 +39,8 @@ export function pedidoLimpo(p){
     return { chave: p.chave, cliente: 'avulso', data: p.data, headline, subcliente: '', longo: false, valor: centavos(valor), avulso: p.avulso };
   }
   const criado = typeof p.criado === 'string' && Date.parse(p.criado) ? p.criado : null;
-  return { chave: p.chave, cliente: p.cliente, data: p.data, headline, subcliente: limpo(p.subcliente), longo: p.longo === true, ...(criado ? { criado } : {}) };
+  const titulo = limpo(p.titulo);
+  return { chave: p.chave, cliente: p.cliente, data: p.data, headline, subcliente: limpo(p.subcliente), longo: p.longo === true, ...(criado ? { criado } : {}), ...(titulo ? { titulo } : {}) };
 }
 
 // (2026-12-05) Vídeo que o Joel já lançou À MÃO voltou aprovado (alteração, nova rodada) e o Studio lançou de novo:
@@ -92,7 +96,7 @@ function achar(st, cid, id){
 
 // Lança um vídeo. `atual` = "AAAA-MM" de hoje. `forcar` = o Joel pediu pelo botão (relança o que foi desfeito).
 // Devolve { ok:true, feito:true, registro } | { ok:true, repetido:true, registro } | { ok:false, motivo }
-export function lancarDoStudio(st, pedido, { atual, forcar = false } = {}){
+export function lancarDoStudio(st, pedido, { atual, forcar = false, agora = new Date().toISOString() } = {}){
   const p = pedidoLimpo(pedido);
   if(!p) return { ok: false, motivo: 'pedido fora do formato' };
   if(!st.lancadosStudio || typeof st.lancadosStudio !== 'object') st.lancadosStudio = {};
@@ -116,7 +120,8 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false } = {}){
     if(!st.videos[c.id][ym]) st.videos[c.id][ym] = [];
     st.videos[c.id][ym].push({ id, headline: p.headline, subcliente: p.subcliente, data: p.data, valor });
   }
-  const registro = { cliente: c.id, ym, id, headline: p.headline, subcliente: p.subcliente, valor, data: p.data, ...(p.avulso ? { avulso: p.avulso } : {}) };
+  const registro = { cliente: c.id, ym, id, headline: p.headline, subcliente: p.subcliente, valor, data: p.data, ...(p.avulso ? { avulso: p.avulso } : {}),
+    lancadoEm: [agora], origem: forcar ? 'forcado' : 'auto', ...(p.titulo ? { titulo: p.titulo } : {}), ...(p.criado ? { criado: p.criado } : {}) };
   livro[p.chave] = registro;
   return { ok: true, feito: true, registro };
 }
@@ -138,14 +143,14 @@ export function abaDosAvulsos(st){
 
 // Desfaz um lançamento automático. Só tira o vídeo se ele ainda existe; o que o Joel editou depois continua valendo
 // como edição dele até aqui (o vídeo sai inteiro, como no "excluir" da tela). O livro guarda que foi desfeito.
-export function desfazerDoStudio(st, chave){
+export function desfazerDoStudio(st, chave, agora = new Date().toISOString()){
   const livro = st.lancadosStudio;
   const reg = livro && livro[chave];
   if(!reg) return { ok: false, motivo: 'esse vídeo não está no livro de lançamentos' };
   if(reg.desfeito) return { ok: true, registro: reg, removido: false };
   const onde = achar(st, reg.cliente, reg.id);
   if(onde) st.videos[reg.cliente][onde.ym].splice(onde.idx, 1);
-  livro[chave] = { ...reg, desfeito: true };
+  livro[chave] = { ...reg, desfeito: true, desfeitoEm: [...(Array.isArray(reg.desfeitoEm) ? reg.desfeitoEm : []), agora] };
   return { ok: true, registro: livro[chave], removido: !!onde };
 }
 

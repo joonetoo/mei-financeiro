@@ -6,6 +6,7 @@ import { mergeState, deepEq, diffState, pareceEstado } from "./sync.js";
 import { sessaoAtual, mostrarLogin, sair, emailMascarado } from "./login.js";
 import * as P from "./puro.js";
 import { lancarDoStudio, desfazerDoStudio, repararLancados, nuvemEmDia } from "./studio.js";
+import { entradasDoHistorico, repetidos, filtrar, contarOrigens, porDia, mesesDoHistorico, marcarNaoRepetido, momento } from "./historico.js";
 import { localISO, addDays, shiftYm, ymDiff, parseBRL, centavos, esc, initials } from "./puro.js";
 import { criarFetchComLimite, comLimite, LIMITE_LEITURA_MS, LIMITE_GRAVACAO_MS, FOLGA_MS } from "./rede.js";
 
@@ -123,6 +124,19 @@ window.storage = {
   async historico(linhas) {
     const { error } = await gravando(supabase.from("app_historico").insert(linhas));
     if (error) throw error;
+  },
+  // Só LÊ o cofre (Histórico de lançamentos): hora, aparelho e resumo das gravações de um período. Nunca o conteúdo.
+  async lerCofre(key, desde, ate) {
+    const { data, error } = await lendo(supabase
+      .from("app_historico")
+      .select("quando,aparelho,resumo")
+      .eq("chave", key)
+      .gte("quando", desde)
+      .lt("quando", ate)
+      .order("quando", { ascending: true })
+      .limit(4000));
+    if (error) throw error;
+    return data || [];
   },
   // Lança erro se a gravação falhar — quem chama precisa saber, senão o app
   // mostra "salvo" com a edição ainda só na memória do aparelho.
@@ -851,7 +865,7 @@ let ui = {
   ordemDesc: lsGet(`ritmo-ordem:${STORAGE_KEY}`)==='desc', // true = mais recentes primeiro (so tela)
   cal: null, // calendario aberto: {tipo:'video'|'nota', client, ym, year, row, mes:'AAAA-MM'}
   fecharJanela: null, // {cid, ym, etapa:'dados'|'feito'} enquanto a janela de fechar periodo esta aberta
-  tab: null, // clientId | 'FATURAMENTO' | 'CONFIG' | 'ORCAMENTOS'
+  tab: null, // clientId | 'FATURAMENTO' | 'CONFIG' | 'ORCAMENTOS' | 'HISTORICO'
   clientView: {}, // clientId -> {year, month}
   fatYear: REAL_YEAR,
   addingClient: false,
@@ -1732,7 +1746,7 @@ function render(){
   const app = document.getElementById('app');
   const painel = ui.screen==='painel';
   // secao aberta: Painel, Lancamentos (um cliente), Notas emitidas ou Configuracoes
-  const secao = painel ? 'painel' : ui.tab==='FATURAMENTO' ? 'notas' : ui.tab==='CONFIG' ? 'config' : ui.tab==='ORCAMENTOS' ? 'orc' : 'lanc';
+  const secao = painel ? 'painel' : ui.tab==='FATURAMENTO' ? 'notas' : ui.tab==='CONFIG' ? 'config' : ui.tab==='ORCAMENTOS' ? 'orc' : ui.tab==='HISTORICO' ? 'hist' : 'lanc';
   const navBtn = (id, icone, rotulo, curto) => `<button type="button" class="${secao===id?'active':''}" data-action="switch-screen" data-screen="${id}" aria-pressed="${secao===id}" aria-label="${rotulo}">${icone}${curto ? `<span class="nv-longo">${rotulo}</span><span class="nv-curto">${curto}</span>` : `<span>${rotulo}</span>`}</button>`;
   const ae = document.activeElement;
   const metaSel = ae && ae.id==='meta-in' ? [ae.selectionStart, ae.selectionEnd] : null;
@@ -1744,6 +1758,7 @@ function render(){
         <span class="screen-nav-pill"></span>
         ${navBtn('painel', iconChart(), 'Painel')}
         ${navBtn('lanc', iconList(), 'Lançamentos')}
+        ${navBtn('hist', iconHist(15), 'Histórico')}
         ${navBtn('orc', iconOrc(15), 'Orçamentos')}
         ${navBtn('notas', iconDoc(15), 'Notas emitidas', 'Notas')}
         ${navBtn('config', iconGear(15), 'Configurações', 'Config.')}
@@ -1761,7 +1776,7 @@ function render(){
     ${painel ? renderPainel() : `
     <div class="layout${ui.screenAnim ? ' screen-in' : ''}">
       ${secao==='lanc' ? renderRail() : ''}
-      <div class="main${secao==='lanc' || secao==='orc' ? ' main-lc' : ''}">${renderMain()}</div>
+      <div class="main${secao==='lanc' || secao==='orc' ? ' main-lc' : ''}${secao==='hist' ? ' main-lc main-hist' : ''}">${renderMain()}</div>
     </div>`}
     ${ui.toast ? renderToast() : ''}
     ${ui.fecharJanela ? janelaFecharHtml() : ''}
@@ -1820,6 +1835,7 @@ function renderMain(){
   if(ui.tab==='FATURAMENTO') return renderFaturamento();
   if(ui.tab==='CONFIG') return renderConfig();
   if(ui.tab==='ORCAMENTOS') return renderOrcamentos();
+  if(ui.tab==='HISTORICO') return renderHistorico();
   return renderClientPanel(ui.tab);
 }
 
@@ -1871,7 +1887,7 @@ function syncAllSliders(){
   if(ui.screen!=='lanc') return;
   syncSlider('rail', '.rail-slide-pill', '.rail .tab-btn.active');
   scrollActiveTabIntoView();
-  if(ui.tab && ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS'){
+  if(ui.tab && ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS' && ui.tab!=='HISTORICO'){
     syncSlider('months-'+ui.tab, '.month-slide-pill', '.months .month-pill.active');
     scrollActiveMonthIntoView();
   }
@@ -2271,6 +2287,7 @@ function onAppInput(e){
 function onAppInputInner(e){
   const t = e.target;
   if(t.dataset && (t.dataset.role==='orc' || t.dataset.role==='orc-item')){ orcCampo(t); return; }
+  if(t.dataset && t.dataset.role==='hist-busca'){ histUi().busca = t.value; renderPreserveFocus(); return; }
   if(t.id==='meta-in'){ ui.metaDraft = t.value; return; }
   if(t.id==='new-client-name'){ ui.newClientName = t.value; ui.newClientFoco = t.id; return; }
   if(t.id==='new-client-valor'){ ui.newClientValor = t.value; ui.newClientFoco = t.id; return; }
@@ -2414,6 +2431,7 @@ function onAppClickInner(e){
   const action = btn.dataset.action;
 
   if(action.startsWith('orc-')){ orcAcao(action, btn); return; }
+  if(action.startsWith('hist-')){ histAcao(action, btn); return; }
   if(action==='toggle-privacy'){
     ui.valuesHidden = !ui.valuesHidden;
     document.body.classList.toggle('privacy-on', ui.valuesHidden);
@@ -2422,7 +2440,7 @@ function onAppClickInner(e){
   }
   else if(action==='switch-screen'){
     const alvo = btn.dataset.screen;
-    const clienteValido = id => id && id!=='FATURAMENTO' && id!=='CONFIG' && id!=='ORCAMENTOS' && clientById(id);
+    const clienteValido = id => id && id!=='FATURAMENTO' && id!=='CONFIG' && id!=='ORCAMENTOS' && id!=='HISTORICO' && clientById(id);
     if(alvo==='painel'){
       if(ui.screen==='painel') return;
       ui.screen = 'painel';
@@ -2431,6 +2449,7 @@ function onAppClickInner(e){
       if(alvo==='notas') tab = 'FATURAMENTO';
       else if(alvo==='config') tab = 'CONFIG';
       else if(alvo==='orc') tab = 'ORCAMENTOS';
+      else if(alvo==='hist') tab = 'HISTORICO';
       else tab = clienteValido(ui.tab) ? ui.tab : (clienteValido(ui.ultimoCliente) ? ui.ultimoCliente : (state.clientOrder.find(clienteValido) || 'FATURAMENTO'));
       if(ui.screen==='lanc' && ui.tab===tab) return;
       ui.screen = 'lanc';
@@ -2444,8 +2463,8 @@ function onAppClickInner(e){
   }
   else if(action==='go-lancar'){
     // atalho do Painel: abre Lançamentos numa aba de cliente, no mês atual
-    if(!ui.tab || ui.tab==='FATURAMENTO' || ui.tab==='CONFIG' || ui.tab==='ORCAMENTOS') ui.tab = state.clientOrder[0] || 'FATURAMENTO';
-    if(ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS') ensureClientView(ui.tab);
+    if(!ui.tab || ui.tab==='FATURAMENTO' || ui.tab==='CONFIG' || ui.tab==='ORCAMENTOS' || ui.tab==='HISTORICO') ui.tab = state.clientOrder[0] || 'FATURAMENTO';
+    if(ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS' && ui.tab!=='HISTORICO') ensureClientView(ui.tab);
     ui.screen = 'lanc';
     ui.screenAnim = true;
     ui.metaEditing = false;
@@ -2481,7 +2500,7 @@ function onAppClickInner(e){
   else if(action==='switch-tab'){
     ui.tab = btn.dataset.tab;
     ui.ultimoCliente = ui.tab;
-    if(ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS') ensureClientView(ui.tab);
+    if(ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS' && ui.tab!=='HISTORICO') ensureClientView(ui.tab);
     render();
   }
   else if(action==='switch-month'){
@@ -2942,7 +2961,8 @@ function onImportFile(e){
 // Esc fecha a janela de fechar periodo
 document.addEventListener('keydown', e=>{
   if(e.key==='Escape' && ui.cal){ ui.cal = null; render(); return; }
-  if(e.key==='Escape' && ui.fecharJanela){ ui.fecharJanela = null; render(); }
+  if(e.key==='Escape' && ui.fecharJanela){ ui.fecharJanela = null; render(); return; }
+  if(e.key==='Escape' && ui.hist && ui.hist.sel && ui.tab==='HISTORICO'){ histFechar(); }
 });
 
 // plano B da copia (navegadores que recusam clipboard): seleciona por um campo escondido
@@ -2955,6 +2975,316 @@ function copiarManual(v, ok){
     document.body.removeChild(t);
     if(feito) ok();
   }catch(e){}
+}
+
+/* ================================================================
+   HISTÓRICO DE LANÇAMENTOS (Joel, 05/12/2026; mockup aprovado:
+   https://claude.ai/artifact/6oKczj287YMVnPEzD7BhxY). Tudo o que entrou
+   no Ritmo, com dia, hora e de onde veio, e os que parecem repetidos
+   (contas em historico.js, com testes). A tela só LÊ, menos três botões:
+   "Abrir em Lançamentos" (só navega), "Desfazer o lançamento do Studio"
+   (dois toques + Desfazer de 10 s, pelo mesmo desfazerDoStudio do botão
+   do Studio) e "Não é repetido" (só ACRESCENTA uma marca em
+   state.naoRepetidos). O cofre (app_historico) é só lido, quando a tela
+   abre, para achar a hora e o aparelho dos lançamentos antigos; se a
+   leitura falha, a lista aparece igual, só sem essas horas.
+   ================================================================ */
+function iconHist(size=15){return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;}
+const HIST_ROTULO = { manual: 'Manual', studio: 'Studio', forcado: 'Studio forçado', desfeito: 'Desfeito' };
+const HIST_DIAS = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+function histUi(){
+  if(!ui.hist) ui.hist = { mes: null, origem: 'tudo', cliente: 'todos', busca: '', soRep: false, sel: null, empurrou: false, cofre: {} };
+  return ui.hist;
+}
+function histMes(){ return histUi().mes || monthKey(REAL_YEAR, REAL_MONTH); }
+// lê o cofre do mês (uma vez; se falhou, tenta de novo depois de 1 min). Nunca grava nada.
+function histCofre(ym){
+  const h = histUi();
+  const c = h.cofre[ym];
+  if(c && (c.estado !== 'falhou' || Date.now() - c.t < 60000)) return c;
+  if(!window.storage || typeof window.storage.lerCofre !== 'function'){ h.cofre[ym] = { estado: 'falhou', linhas: [], t: Date.now() }; return h.cofre[ym]; }
+  h.cofre[ym] = { estado: 'lendo', linhas: [], t: Date.now() };
+  const [y, m] = ym.split('-').map(Number);
+  const desde = new Date(y, m - 1, 1 - 7), ate = new Date(y, m, 1 + 2);
+  window.storage.lerCofre(STORAGE_KEY, desde.toISOString(), ate.toISOString())
+    .then(linhas => { h.cofre[ym] = { estado: 'ok', linhas: Array.isArray(linhas) ? linhas : [], t: Date.now() }; })
+    .catch(e => { console.error('Falha ao ler o cofre', e); h.cofre[ym] = { estado: 'falhou', linhas: [], t: Date.now() }; })
+    .finally(() => { if(ui.screen === 'lanc' && ui.tab === 'HISTORICO') renderQuandoPuder(); });
+  return h.cofre[ym];
+}
+function histDados(){
+  const ym = histMes();
+  const cofre = histCofre(ym);
+  const todas = entradasDoHistorico(state, { cofre: cofre.linhas });
+  const rep = repetidos(todas, state.naoRepetidos || {});
+  return { ym, cofre, todas, rep };
+}
+function histNomeCliente(cid){
+  const c = clientById(cid);
+  if(!c) return 'Cliente';
+  const p = String(c.nome || '').trim().split(/\s+/)[0] || 'Cliente';
+  return p.length <= 3 ? p.toUpperCase() : p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+}
+const histHora = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+function histDiaRotulo(dia, curto){
+  if(!dia) return { nome: 'Sem data', sub: '' };
+  const hoje = localISO(new Date()), ontem = addDays(hoje, -1);
+  const d = new Date(dia + 'T12:00:00');
+  const sem = HIST_DIAS[d.getDay()];
+  const sub = `${curto ? sem.slice(0,3) : sem}, ${ddmm(dia)}`;
+  if(dia === hoje) return { nome: 'Hoje', sub };
+  if(dia === ontem) return { nome: 'Ontem', sub };
+  return { nome: sem.charAt(0).toUpperCase() + sem.slice(1), sub: ddmm(dia) };
+}
+// "Hoje · 10:41", "28/11 · 14:02", "28/11" (sem hora)
+function histQuando(e){
+  const dia = diaDoHist(e);
+  const hoje = localISO(new Date());
+  const d = dia === hoje ? 'Hoje' : dia === addDays(hoje, -1) ? 'Ontem' : (dia ? ddmm(dia) : '');
+  return e.quando ? `${d} · ${histHora(e.quando)}` : d;
+}
+// "hoje às 11:33", "ontem às 20:39", "em 28/11 às 14:02"
+function histQuandoFrase(ms){
+  const dia = localISO(new Date(ms)), hoje = localISO(new Date());
+  return `${dia === hoje ? 'hoje' : dia === addDays(hoje, -1) ? 'ontem' : 'em ' + ddmm(dia)} às ${histHora(ms)}`;
+}
+function diaDoHist(e){ return e.quando ? localISO(new Date(e.quando)) : (e.data || ''); }
+function histNome(e){ return [e.headline, e.subcliente].filter(Boolean).join(' · ') || '(sem nome)'; }
+function histTag(o){ return `<span class="h-tag h-t-${o}">${HIST_ROTULO[o] || o}</span>`; }
+function histRepTag(r){ return r ? `<span class="h-rep${r.tipo === 'conferir' ? ' leve' : ''}">${r.tipo === 'conferir' ? 'conferir' : 'repetido'}</span>` : ''; }
+function histChip(cid, grande){ return `<span class="h-chip ${chipClass(cid)}${grande ? ' grande' : ''}" aria-hidden="true">${esc(siglaDe(cid))}</span>`; }
+// a linha de baixo: de onde veio
+function histDeOnde(e){
+  if(e.origem === 'desfeito'){
+    if(e.comoSaiu === 'mao') return 'saiu de Lançamentos à mão';
+    return e.desfeitoEm ? `desfeito ${histQuandoFrase(e.desfeitoEm)}` : 'desfeito pelo botão';
+  }
+  if(e.origem === 'forcado') return e.veioDe ? `“Lançar mesmo assim”: “${e.veioDe}”` : '“Lançar mesmo assim” no Studio';
+  if(e.origem === 'studio') return e.veioDe ? `do Studio: “${e.veioDe}”` : 'aprovado no Studio';
+  return e.aparelho ? `à mão, pelo ${e.aparelho}` : 'lançado à mão';
+}
+
+function renderHistorico(){
+  const h = histUi();
+  const { ym, cofre, todas, rep } = histDados();
+  const doMes = filtrar(todas, { mes: ym });
+  const semOrigem = filtrar(doMes, { cliente: h.cliente, busca: h.busca });
+  const cont = contarOrigens(semOrigem);
+  let lista = filtrar(semOrigem, { origem: h.origem });
+  if(h.soRep) lista = lista.filter(e => rep[e.key]);
+  // os pares do mês (cada par uma vez, pelo mais novo dos dois)
+  const porKey = Object.fromEntries(todas.map(e => [e.key, e]));
+  const pares = new Map();
+  for(const e of doMes){
+    const r = rep[e.key]; if(!r) continue;
+    for(const c of r.com){
+      const o = porKey[c.key]; if(!o) continue;
+      const k = [e.key, o.key].sort().join('|');
+      if(pares.has(k)) continue;
+      const novo = momento(e) >= momento(o) ? e : o;
+      pares.set(k, { tipo: c.tipo, novo });
+    }
+  }
+  const nRep = [...pares.values()].filter(p => p.tipo === 'repetido').length, nConf = pares.size - nRep;
+  const nomesAviso = [...new Map([...pares.values()].map(p => [p.novo.key, p.novo])).values()].slice(0, 4).map(histNome);
+  const aviso = pares.size ? `<div class="h-aviso${nRep ? '' : ' leve'}" role="status">
+      <span class="h-aviso-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
+      <div class="h-aviso-t"><b>${nRep ? `${nRep} ${nRep === 1 ? 'vídeo parece' : 'vídeos parecem'} ter entrado duas vezes` : `${plural(nConf, 'lançamento', 'lançamentos')} para conferir`}${nRep && nConf ? ` · ${nConf} para conferir` : ''}</b>
+        <div>${nomesAviso.map(esc).join(', ')}${pares.size > 4 ? '…' : ''}</div></div>
+      <button type="button" class="btn ${h.soRep ? '' : 'primary'} h-so-rep" data-action="hist-so-rep" aria-pressed="${h.soRep}">${h.soRep ? 'Ver todos' : 'Ver só esses'}</button>
+    </div>` : '';
+
+  const meses = mesesDoHistorico(todas);
+  const maisVelho = meses[meses.length - 1] || ym, atual = monthKey(REAL_YEAR, REAL_MONTH);
+  const nomeMes = MES_NOME[ym.slice(5, 7)] + ' de ' + ym.slice(0, 4);
+  const seletorMes = `<div class="h-mes" role="group" aria-label="Mês">
+      <button type="button" class="h-mes-seta" data-action="hist-mes" data-dir="-1" aria-label="Mês anterior" ${ym <= maisVelho ? 'disabled' : ''}>‹</button>
+      <span class="h-mes-nome"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>${esc(nomeMes)}</span>
+      <button type="button" class="h-mes-seta" data-action="hist-mes" data-dir="1" aria-label="Próximo mês" ${ym >= atual ? 'disabled' : ''}>›</button>
+    </div>`;
+  const pilula = (grupo, v, rot, n) => `<button type="button" class="${String(h[grupo]) === String(v) ? 'on' : ''}" data-action="hist-filtro" data-g="${grupo}" data-v="${esc(v)}" aria-pressed="${String(h[grupo]) === String(v)}">${rot}${n !== undefined ? ` <em>${n}</em>` : ''}</button>`;
+  const filtros = `<div class="h-filtros">
+      <div class="h-pilulas"><div class="h-grupo" role="group" aria-label="De onde veio">${pilula('origem', 'tudo', 'Tudo', cont.tudo)}${pilula('origem', 'manual', 'Manual', cont.manual)}${pilula('origem', 'studio', 'Studio', cont.studio)}${pilula('origem', 'forcado', 'Studio forçado', cont.forcado)}${pilula('origem', 'desfeito', 'Desfeito', cont.desfeito)}</div>
+      <div class="h-grupo" role="group" aria-label="Cliente">${pilula('cliente', 'todos', 'Todos')}${state.clientOrder.filter(id => clientById(id)).map(id => pilula('cliente', id, esc(histNomeCliente(id)))).join('')}</div></div>
+      <label class="h-busca"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" data-role="hist-busca" value="${esc(h.busca)}" placeholder="Procurar cliente ou vídeo" aria-label="Procurar cliente ou vídeo" autocomplete="off"></label>
+    </div>`;
+
+  const dias = porDia(lista);
+  const corpo = dias.length ? dias.map(g => {
+    const rot = histDiaRotulo(g.dia), rotC = histDiaRotulo(g.dia, true);
+    const linhas = g.entradas.map(e => {
+      const r = rep[e.key];
+      const sel = h.sel === e.key;
+      return `<button type="button" class="h-lin${e.origem === 'desfeito' ? ' desfeito' : ''}${sel ? ' sel' : ''}" data-action="hist-sel" data-key="${esc(e.key)}" aria-pressed="${sel}">
+        <span class="h-h"${e.quando ? '' : ' title="sem hora guardada"'}>${e.quando ? histHora(e.quando) : '—'}</span>
+        <span class="h-origem">${histTag(e.origem)}</span>
+        ${histChip(e.cliente)}
+        <span class="h-v"><b>${esc(histNome(e))}</b>${histRepTag(r)}<small>${esc(histDeOnde(e))}</small>
+          <span class="h-meta">${e.quando ? histHora(e.quando) : ''}${histTag(e.origem)}${histRepTag(r)}</span></span>
+        <span class="h-aba">aba ${esc(nomeMesYm(e.ym))}</span>
+        <span class="h-val sensitive">R$ ${fmtBRL(e.valor)}</span>
+        <span class="h-seta" aria-hidden="true">›</span>
+      </button>`;
+    }).join('');
+    const tot = `${g.quantos ? plural(g.quantos, 'lançamento', 'lançamentos') : ''}${g.desfeitos ? `${g.quantos ? ' · ' : ''}${plural(g.desfeitos, 'desfeito', 'desfeitos')}` : ''}`;
+    return `<section class="h-dia-bloco">
+      <div class="h-dia"><h3>${esc(rot.nome)}</h3><span class="h-dia-sub"><span class="h-longo">${esc(rot.sub)}</span><span class="h-curto">${esc(rotC.sub)}</span></span>
+        <span class="h-tot"><span class="h-longo">${esc(tot)} · </span><span class="sensitive">R$ ${fmtBRL(g.total)}</span></span></div>
+      ${linhas}
+    </section>`;
+  }).join('') : `<div class="empty-hint h-vazio">${doMes.length ? 'Nada com esse filtro.' : `Nenhum lançamento em ${esc(nomeMes.toLowerCase())}.`}</div>`;
+
+  const nota = cofre.estado === 'lendo' ? '<p class="h-nota">Buscando as horas dos lançamentos antigos…</p>'
+    : cofre.estado === 'falhou' ? '<p class="h-nota">Não consegui ler as horas antigas agora; os lançamentos antigos do Studio aparecem só com o dia.</p>' : '';
+  const totalMes = doMes.filter(e => e.origem !== 'desfeito');
+  const selE = h.sel ? porKey[h.sel] : null;
+  return `<div class="h-grade${selE ? ' com-sel' : ''}">
+    <section class="lc-card h-lista">
+      <div class="h-cab">
+        <div><h2>Histórico<span class="h-longo"> de lançamentos</span></h2>
+          <p class="h-intro h-longo">Tudo o que entrou no Ritmo, do mais novo para o mais antigo. Toque numa linha para ver os detalhes.</p>
+          <p class="h-intro h-curto">${esc(nomeMes)} · ${plural(totalMes.length, 'lançamento', 'lançamentos')}</p></div>
+        ${seletorMes}
+      </div>
+      ${aviso}
+      ${filtros}
+      ${nota}
+      <div class="h-rolo">${corpo}</div>
+    </section>
+    ${histDetalheHtml(selE, rep, porKey, { totalMes, nomeMes })}
+  </div>`;
+}
+
+function histDetalheHtml(e, rep, porKey, { totalMes, nomeMes }){
+  if(!e){
+    const soma = totalMes.reduce((s, x) => s + x.valor, 0);
+    return `<aside class="lc-card h-det h-det-vazio" aria-label="Detalhes">
+      <span class="h-det-ic" aria-hidden="true">${iconHist(22)}</span>
+      <h4>${esc(nomeMes)}</h4>
+      <p>${plural(totalMes.length, 'lançamento', 'lançamentos')} · <span class="sensitive">R$ ${fmtBRL(soma)}</span></p>
+      <p class="h-fraco">Toque numa linha para ver quando entrou, de onde veio e, se parecer repetido, o outro lançamento ao lado.</p>
+    </aside>`;
+  }
+  const r = rep[e.key];
+  const outros = r ? r.com.map(c => porKey[c.key]).filter(Boolean) : [];
+  const eventos = [e, ...outros].sort((a, b) => momento(a) - momento(b));
+  const doStudio = [e, ...outros].find(x => (x.origem === 'studio' || x.origem === 'forcado') && x.slug);
+  const caixa = !r ? '' : r.tipo === 'repetido'
+    ? `<div class="h-caixa"><b>Entrou duas vezes.</b> Mesmo cliente, mesmo vídeo e mesmo cliente final, na mesma aba. Se um deles era só alteração, ${doStudio ? 'desfaça o do Studio' : 'apague um deles em Lançamentos'}; o outro continua.</div>`
+    : `<div class="h-caixa leve"><b>Vale conferir.</b> Mesmo cliente final na mesma aba, com nomes que não dá para comparar direito. Se for o mesmo vídeo, desfaça um; se não for, marque “Não é repetido”.</div>`;
+  const ev = (x) => `<div class="h-ev${x.key === e.key && outros.length ? ' atual' : ''}${x.origem === 'desfeito' ? ' desfeito' : ''}">
+      <div class="h-ev-q"><span>${esc(histQuando(x) || 'sem data')}</span>${histTag(x.origem)}</div>
+      <dl><dt>Onde</dt><dd>aba ${esc(nomeMesYm(x.ym))}</dd>
+        <dt>Nome</dt><dd>${esc(histNome(x))}</dd>
+        <dt>Valor</dt><dd class="sensitive">R$ ${fmtBRL(x.valor)}</dd>
+        ${x.aparelho ? `<dt>Aparelho</dt><dd>${esc(x.aparelho)}</dd>` : ''}
+        ${x.origem === 'manual' ? '' : `<dt>Veio de</dt><dd>${esc(histDeOnde(x))}</dd>`}
+        
+        ${!x.quando ? '<dt>Hora</dt><dd>não ficou guardada</dd>' : ''}</dl>
+    </div>`;
+  const armKey = doStudio ? 'hist-desf-' + doStudio.slug : '';
+  const armed = armKey && isArmed(armKey);
+  const acoes = [
+    e.origem !== 'desfeito' ? `<button type="button" class="btn primary" data-action="hist-abrir" data-key="${esc(e.key)}">Abrir em Lançamentos</button>` : '',
+    doStudio && (r || e.key === doStudio.key) ? `<button type="button" class="btn danger-step${armed ? ' confirming' : ''}" data-action="hist-desfazer" data-slug="${esc(doStudio.slug)}">${armed ? 'Toque de novo para desfazer' : (outros.length ? 'Desfazer o lançamento do Studio' : 'Desfazer este lançamento')}</button>` : '',
+    r ? `<button type="button" class="btn h-linha" data-action="hist-nao-rep" data-key="${esc(e.key)}">Não é repetido<span class="h-longo"> (marcar como conferido)</span></button>` : '',
+  ].filter(Boolean).join('');
+  const notaAcoes = doStudio && (r || e.key === doStudio.key) ? `<small>Desfazer pede dois toques e tira só o do Studio${doStudio.quando ? ` (${esc(histQuando(doStudio))})` : ''}.</small>` : '';
+  return `<div class="h-veu" data-action="hist-fechar" aria-hidden="true"></div>
+    <aside class="lc-card h-det" role="dialog" aria-label="${esc(histNome(e))}">
+      <span class="h-puxa" aria-hidden="true"></span>
+      <div class="h-det-topo">${histChip(e.cliente, true)}
+        <div><h4>${esc(histNome(e))}</h4><div class="h-det-sub">${esc(histNomeCliente(e.cliente))} · aba ${esc(nomeMesYm(e.ym))} · <span class="sensitive">R$ ${fmtBRL(e.valor)}</span></div></div>
+        <button type="button" class="h-fechar" data-action="hist-fechar" aria-label="Fechar">✕</button></div>
+      ${caixa}
+      <div class="h-linha-t${outros.length ? ' par' : ''}">${eventos.map(ev).join('')}</div>
+      ${acoes ? `<div class="h-acoes">${acoes}${notaAcoes}</div>` : ''}
+    </aside>`;
+}
+
+// abrir/fechar o detalhe; no celular é uma folha, e o voltar do Android fecha
+function histSelecionar(key){
+  const h = histUi();
+  h.sel = key;
+  if(key && !h.empurrou && window.matchMedia && matchMedia('(max-width:760px)').matches){
+    try{ history.pushState({ ritmoHist: 1 }, ''); h.empurrou = true; }catch(e){}
+  }
+  render();
+}
+function histFechar(){
+  const h = histUi();
+  h.sel = null;
+  if(h.empurrou){ h.empurrou = false; try{ history.back(); }catch(e){} }
+  render();
+}
+window.addEventListener('popstate', ()=>{
+  if(ui.hist && ui.hist.empurrou){ ui.hist.empurrou = false; ui.hist.sel = null; render(); }
+});
+
+function histAcao(action, btn){
+  const h = histUi();
+  if(action === 'hist-mes'){
+    h.mes = shiftYm(histMes(), Number(btn.dataset.dir) || 0);
+    if(h.mes === monthKey(REAL_YEAR, REAL_MONTH)) h.mes = null;
+    h.sel = null; h.soRep = false;
+    render(); return;
+  }
+  if(action === 'hist-filtro'){ h[btn.dataset.g] = btn.dataset.v; render(); return; }
+  if(action === 'hist-so-rep'){ h.soRep = !h.soRep; if(h.soRep) h.origem = 'tudo'; render(); return; }
+  if(action === 'hist-sel'){
+    const k = btn.dataset.key;
+    if(h.sel === k && !h.empurrou){ h.sel = null; render(); } else histSelecionar(k);
+    return;
+  }
+  if(action === 'hist-fechar'){ histFechar(); return; }
+  if(action === 'hist-abrir'){
+    const { todas } = histDados();
+    const e = todas.find(x => x.key === btn.dataset.key);
+    if(!e || !clientById(e.cliente)) return;
+    if(h.empurrou){ h.empurrou = false; try{ history.back(); }catch(x){} }
+    ui.screen = 'lanc'; ui.tab = e.cliente; ui.ultimoCliente = e.cliente;
+    const v = ensureClientView(e.cliente); v.year = e.ym.slice(0, 4); v.month = e.ym.slice(5, 7);
+    ui.screenAnim = true;
+    render(); window.scrollTo({ top: 0 });
+    return;
+  }
+  if(action === 'hist-desfazer'){
+    const slug = btn.dataset.slug, key = 'hist-desf-' + slug;
+    if(!isArmed(key)){ armDelete(key); return; }
+    delete ui.deleteArm[key];
+    const reg = state.lancadosStudio && state.lancadosStudio[slug];
+    if(!reg || reg.desfeito){ render(); return; }
+    const antes = JSON.parse(JSON.stringify(reg));
+    const lista = (state.videos[reg.cliente] || {})[reg.ym] || [];
+    const idx = lista.findIndex(v => v && v.id === reg.id);
+    const video = idx >= 0 ? JSON.parse(JSON.stringify(lista[idx])) : null;
+    const r = desfazerDoStudio(state, slug);
+    if(!r.ok){ showToast(`Não deu para desfazer: ${r.motivo || 'tente de novo'}`); return; }
+    persist();
+    showToast(`Desfeito: ${[reg.headline, reg.subcliente].filter(Boolean).join(' · ')} saiu do Ritmo.`, ()=>{
+      if(!state.lancadosStudio) state.lancadosStudio = {};
+      state.lancadosStudio[slug] = antes;
+      if(video && r.removido !== false){
+        const l = ((state.videos[reg.cliente] ||= {})[reg.ym] ||= []);
+        if(!l.some(v => v && v.id === video.id)) l.splice(Math.min(idx, l.length), 0, video);
+      }
+      persist(); render();
+    });
+    return;
+  }
+  if(action === 'hist-nao-rep'){
+    const { todas, rep } = histDados();
+    const e = todas.find(x => x.key === btn.dataset.key), r = e && rep[e.key];
+    if(!r) return;
+    const antes = state.naoRepetidos && typeof state.naoRepetidos === 'object' ? { ...state.naoRepetidos } : null;
+    for(const c of r.com){ const o = todas.find(x => x.key === c.key); if(o) marcarNaoRepetido(state, e.id, o.id); }
+    persist();
+    showToast('Marcado como conferido: não é repetido.', ()=>{
+      if(antes) state.naoRepetidos = antes; else delete state.naoRepetidos;
+      persist(); render();
+    });
+  }
 }
 
 /* ================================================================
@@ -3682,7 +4012,7 @@ async function boot(){
   clearTimeout(esq); clearTimeout(lento);
   appCarregado = true;
   ui.tab = state.clientOrder[0] || 'FATURAMENTO';
-  if(ui.tab && ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS') ensureClientView(ui.tab);
+  if(ui.tab && ui.tab!=='FATURAMENTO' && ui.tab!=='CONFIG' && ui.tab!=='ORCAMENTOS' && ui.tab!=='HISTORICO') ensureClientView(ui.tab);
   render();
   attachStaticHandlers();
   // edições que tinham ficado no aparelho sem subir: manda agora
