@@ -2298,6 +2298,11 @@ html.no-studio .dash .bar .fill{--c:var(--sage);border-radius:999px;
   background:repeating-linear-gradient(-45deg,var(--c) 0 7px,color-mix(in srgb,var(--c) 62%,var(--surface)) 7px 14px);background-size:19.8px 100%;}
 @media (prefers-reduced-motion:no-preference){html.no-studio .dash .bar .fill{animation:st2-listras 1.2s linear infinite;}}
 @keyframes st2-listras{to{background-position:19.8px 0;}}
+/* Joel, 05/12/2026: no celular a lista de clientes vira uma faixa de pilulas; o fundo escuro da lateral (do Mac) ficava
+   atras delas e o cliente escolhido (pilula preta) sumia num bloco preto. No celular a faixa fica sem fundo. */
+@media (max-width:760px){
+  html.no-studio .rail,html.escuro.no-studio .rail{background:transparent;box-shadow:none;}
+}
 </style>
 </head>
 <body>
