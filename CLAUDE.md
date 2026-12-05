@@ -321,7 +321,7 @@ _Quando o Joel trouxer uma ideia nova, anotar aqui antes de começar, e marcar q
       - O Studio nunca lê nem grava a linha do Ritmo. Regras e textos do lado de lá: CLAUDE.md do Studio de produção.
       - A nuvem de mentira (`src/dev/nuvemFalsa.js`) passou a usar os ids `fabio` / `wad` / `wide` (nomes inventados).
       - Mexeu aqui: publicar aqui **e** `npm run deploy` no Studio.
-      - **Avulsos (2026-12-05, falta publicar):** pedido com `cliente: "avulso"`, `valor` digitado no Studio e código
+      - **Avulsos (2026-12-05, publicado no Studio):** pedido com `cliente: "avulso"`, `valor` digitado no Studio e código
         `avulso` cai na aba esporádica **"Avulsos"** (`abaDosAvulsos`: usa a de id `avulsos`, ou uma esporádica com
         "avuls" no nome, ou cria `{id:'avulsos', nome:'Avulsos', tipo:'esporadico', valorPadrao:0}` no fim da ordem).
         O livro guarda o código do avulso. 6 testes novos em `testes/studio.test.js`.
