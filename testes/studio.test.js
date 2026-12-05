@@ -139,3 +139,64 @@ test('nuvemEmDia: qualquer dúvida é "não" (leitura falhou, carimbo diferente,
   assert.equal(nuvemEmDia({ ...base, carimboNuvem: 'lixo', carimboDaqui: 'lixo' }), false);
   assert.equal(nuvemEmDia(), false);
 });
+
+// ---- avulsos (2026-12-05) ----
+const avulso = (extra = {}) => ({ chave: 'avulso-rafaela-reels', cliente: 'avulso', headline: 'Rafaela · 3 cortes do lançamento', data: '2031-03-15', valor: 150, avulso: 'av-k3x9ab', ...extra });
+
+test('avulso: cria a aba esporádica "Avulsos" na primeira vez e lança com o valor digitado', () => {
+  const st = base(), antes = clone(st);
+  const r = lancarDoStudio(st, avulso(), { atual: '2031-03' });
+  assert.equal(r.ok, true); assert.equal(r.feito, true);
+  assert.deepEqual(st.clients.at(-1), { id: 'avulsos', nome: 'Avulsos', valorPadrao: 0, tipo: 'esporadico', diaFechamento: 0 });
+  assert.deepEqual(st.clientOrder, ['alfa', 'beta', 'avulsos']);
+  assert.deepEqual(st.videos.avulsos['2031-03'], [{ id: 'v_st_avulso-rafaela-reels', headline: 'Rafaela · 3 cortes do lançamento', subcliente: '', data: '2031-03-15', valor: 150 }]);
+  assert.equal(st.lancadosStudio['avulso-rafaela-reels'].avulso, 'av-k3x9ab');
+  assert.deepEqual(st.clients.slice(0, 2), antes.clients); assert.deepEqual(st.videos.alfa, antes.videos.alfa);
+});
+
+test('avulso: usa a aba que já existe (não cria outra) e não lança duas vezes', () => {
+  const st = base();
+  lancarDoStudio(st, avulso(), { atual: '2031-03' });
+  lancarDoStudio(st, avulso({ chave: 'avulso-outro', avulso: 'av-zz11yy', valor: 80 }), { atual: '2031-03' });
+  const r = lancarDoStudio(st, avulso(), { atual: '2031-03' });
+  assert.equal(r.repetido, true);
+  assert.equal(st.clients.filter((c) => c.id === 'avulsos').length, 1);
+  assert.equal(st.videos.avulsos['2031-03'].length, 2);
+});
+
+test('avulso: aproveita uma aba esporádica que o Joel criou com "avulsos" no nome', () => {
+  const st = base();
+  st.clients.push({ id: 'c_meus', nome: 'Clientes avulsos', valorPadrao: 0, tipo: 'esporadico', diaFechamento: 0 }); st.clientOrder.push('c_meus');
+  lancarDoStudio(st, avulso(), { atual: '2031-03' });
+  assert.equal(st.clients.length, 3);
+  assert.equal(st.videos.c_meus['2031-03'].length, 1);
+});
+
+test('avulso sem valor, com valor estranho ou sem código: recusa sem mexer em nada', () => {
+  for (const extra of [{ valor: 0 }, { valor: 'x' }, { valor: null }, { avulso: undefined }, { avulso: 'qualquer' }]) {
+    const st = base(), antes = clone(st);
+    const r = lancarDoStudio(st, avulso(extra), { atual: '2031-03' });
+    assert.equal(r.ok, false);
+    assert.deepEqual({ ...st, lancadosStudio: undefined }, { ...antes, lancadosStudio: undefined });
+  }
+});
+
+test('avulso: dois aparelhos criando a aba e lançando juntos viram uma aba só na junção', () => {
+  const b = base();
+  const um = clone(b), dois = clone(b);
+  lancarDoStudio(um, avulso(), { atual: '2031-03' });
+  lancarDoStudio(dois, avulso(), { atual: '2031-03' });
+  const { merged: st, conflitos } = mergeState(b, um, dois);
+  assert.equal(conflitos.length, 0);
+  assert.equal(st.clients.filter((c) => c.id === 'avulsos').length, 1);
+  assert.equal(st.videos.avulsos['2031-03'].length, 1);
+});
+
+test('desfazer um avulso tira o lançamento e deixa a aba', () => {
+  const st = base();
+  lancarDoStudio(st, avulso(), { atual: '2031-03' });
+  const r = desfazerDoStudio(st, 'avulso-rafaela-reels');
+  assert.equal(r.ok, true);
+  assert.equal(st.videos.avulsos['2031-03'].length, 0);
+  assert.ok(st.clients.some((c) => c.id === 'avulsos'));
+});

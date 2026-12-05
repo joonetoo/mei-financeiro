@@ -9,6 +9,8 @@
 // - Tudo aqui é DETERMINÍSTICO (o id do vídeo sai da chave do Studio; a linha do livro não leva hora): se dois
 //   aparelhos lançarem o mesmo vídeo ao mesmo tempo, a junção vê duas coisas idênticas e fica uma só, sem conflito.
 // - O valor é o padrão do cadastro do cliente. Vídeo "longo" (Wide com mais de 2 minutos): padrão + R$ 5.
+// - Avulso (2026-12-05): pedido com cliente "avulso" vai para a aba esporádica "Avulsos" (id fixo `avulsos`, criada
+//   aqui na primeira vez, só acrescentando) com o valor que o Joel digitou no Studio. O livro guarda o código do avulso.
 // - Desfazer tira o vídeo (se ainda estiver como entrou) e marca "desfeito" no livro, para não lançar sozinho de novo.
 import { periodoAberto, centavos } from './puro.js';
 
@@ -27,6 +29,12 @@ export function pedidoLimpo(p){
   if(typeof p.data !== 'string' || !DATA_OK.test(p.data)) return null;
   const headline = limpo(p.headline);
   if(!headline) return null;
+  if(p.cliente === 'avulso'){
+    const valor = Number(p.valor);
+    if(!(Number.isFinite(valor) && valor > 0 && valor < 1e6)) return null;
+    if(typeof p.avulso !== 'string' || !/^av-[a-z0-9]{4,12}$/.test(p.avulso)) return null;
+    return { chave: p.chave, cliente: 'avulso', data: p.data, headline, subcliente: '', longo: false, valor: centavos(valor), avulso: p.avulso };
+  }
   return { chave: p.chave, cliente: p.cliente, data: p.data, headline, subcliente: limpo(p.subcliente), longo: p.longo === true };
 }
 
@@ -49,10 +57,10 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false } = {}){
   const livro = st.lancadosStudio;
   const ja = livro[p.chave];
   if(ja && !(ja.desfeito && forcar)) return { ok: true, repetido: true, registro: ja };
-  const c = (st.clients || []).find(x => x.id === p.cliente);
+  const c = p.cliente === 'avulso' ? abaDosAvulsos(st) : (st.clients || []).find(x => x.id === p.cliente);
   if(!c) return { ok: false, motivo: 'esse cliente não está no cadastro do Ritmo' };
   const id = idDoLancamento(p.chave);
-  const valor = centavos((Number(c.valorPadrao) || 0) + (p.longo ? ACRESCIMO_LONGO : 0));
+  const valor = p.cliente === 'avulso' ? p.valor : centavos((Number(c.valorPadrao) || 0) + (p.longo ? ACRESCIMO_LONGO : 0));
   let ym = periodoAberto(st, c.id, atual);
   const onde = achar(st, c.id, id);
   if(onde) ym = onde.ym; // já existe um vídeo com este id (lançado por outro aparelho): só completa o livro
@@ -62,9 +70,24 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false } = {}){
     if(!st.videos[c.id][ym]) st.videos[c.id][ym] = [];
     st.videos[c.id][ym].push({ id, headline: p.headline, subcliente: p.subcliente, data: p.data, valor });
   }
-  const registro = { cliente: c.id, ym, id, headline: p.headline, subcliente: p.subcliente, valor, data: p.data };
+  const registro = { cliente: c.id, ym, id, headline: p.headline, subcliente: p.subcliente, valor, data: p.data, ...(p.avulso ? { avulso: p.avulso } : {}) };
   livro[p.chave] = registro;
   return { ok: true, feito: true, registro };
+}
+
+// A aba esporádica dos avulsos: a de id `avulsos` se existe; senão uma esporádica com "avuls" no nome; senão cria
+// a `avulsos` (id fixo: dois aparelhos criando ao mesmo tempo produzem a mesma aba e a junção fica com uma só).
+export const ABA_AVULSOS = 'avulsos';
+export function abaDosAvulsos(st){
+  if(!Array.isArray(st.clients)) st.clients = [];
+  const ja = st.clients.find(x => x && x.id === ABA_AVULSOS)
+    || st.clients.find(x => x && x.tipo === 'esporadico' && /avuls/i.test(String(x.nome || '')));
+  if(ja) return ja;
+  const c = { id: ABA_AVULSOS, nome: 'Avulsos', valorPadrao: 0, tipo: 'esporadico', diaFechamento: 0 };
+  st.clients.push(c);
+  if(!Array.isArray(st.clientOrder)) st.clientOrder = [];
+  if(!st.clientOrder.includes(ABA_AVULSOS)) st.clientOrder.push(ABA_AVULSOS);
+  return c;
 }
 
 // Desfaz um lançamento automático. Só tira o vídeo se ele ainda existe; o que o Joel editou depois continua valendo
