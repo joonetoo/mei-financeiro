@@ -35,8 +35,50 @@ export function pedidoLimpo(p){
     if(typeof p.avulso !== 'string' || !/^av-[a-z0-9]{4,12}$/.test(p.avulso)) return null;
     return { chave: p.chave, cliente: 'avulso', data: p.data, headline, subcliente: '', longo: false, valor: centavos(valor), avulso: p.avulso };
   }
-  return { chave: p.chave, cliente: p.cliente, data: p.data, headline, subcliente: limpo(p.subcliente), longo: p.longo === true };
+  const criado = typeof p.criado === 'string' && Date.parse(p.criado) ? p.criado : null;
+  return { chave: p.chave, cliente: p.cliente, data: p.data, headline, subcliente: limpo(p.subcliente), longo: p.longo === true, ...(criado ? { criado } : {}) };
 }
+
+// (2026-12-05) Vídeo que o Joel já lançou À MÃO voltou aprovado (alteração, nova rodada) e o Studio lançou de novo:
+// João Cunha "Vídeo 8"/"Vídeo 16" (à mão em 01/12) e Rodrigo "Tv clinica" (à mão em 03/12). Antes de lançar, procura
+// no cliente um vídeo lançado à mão (id que não começa com v_st_) do MESMO subcliente, com data do dia em que o vídeo
+// nasceu no Studio ou depois, e com o MESMO número quando o pedido tem número ("Vídeo 08", "jan S04"). Achou: não
+// lança sozinho (o Joel pode lançar pelo botão). Na dúvida não lança: lançamento a menos aparece na tela com botão;
+// lançamento a mais entra no dinheiro sem ninguém ver.
+const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const FRACAS = new Set(['dr', 'dra', 'de', 'da', 'do', 'das', 'dos', 'e', 'clinica', 'video', 'videos', 'wad', 'wide', 'fabio']);
+const palavras = (t) => new Set(semAcento(t).split(/[^a-z0-9]+/).filter((w) => w && !/^\d+$/.test(w) && !FRACAS.has(w)));
+// "joao cunha" = "João Cunha · Vídeo 08"; "Prata rocha - rodrigo" = "Rodrigo Prata Rocha"; "OM Spa" = "OM Medical Spa"
+export function mesmoSubcliente(a, b){
+  const A = palavras(a), B = palavras(b);
+  if(!A.size || !B.size) return false;
+  const [menor, maior] = A.size <= B.size ? [A, B] : [B, A];
+  for(const w of menor) if(!maior.has(w)) return false;
+  return true;
+}
+// "Vídeo 08" → 8, "Semana 03 v 02" → 3, "jan S04" → 4, "vídeo maior de 2 minutos · jan S04" → 4, "Tv clinica" → null
+export function numeroDoVideo(h){
+  const r = /(?:^|[^a-z0-9])(?:video|semana|s)\s*0*(\d{1,3})(?![0-9])/.exec(semAcento(h));
+  return r ? Number(r[1]) : null;
+}
+const diaLocal = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export function jaLancadoAMao(st, cid, p){
+  if(!p || !p.criado) return null;
+  const desde = diaLocal(p.criado);
+  const num = numeroDoVideo(p.headline);
+  const meses = (st.videos && st.videos[cid]) || {};
+  for(const ym of Object.keys(meses).sort()){
+    for(const r of meses[ym] || []){
+      if(!r || String(r.id ?? '').startsWith('v_st_')) continue;
+      if(typeof r.data !== 'string' || r.data < desde) continue;
+      if(!mesmoSubcliente(r.subcliente, p.subcliente)) continue;
+      if(num !== null && numeroDoVideo(r.headline) !== num) continue;
+      return { ym, headline: limpo(r.headline), subcliente: limpo(r.subcliente), data: r.data };
+    }
+  }
+  return null;
+}
+const dataBr = (d) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 // onde está (se está) o vídeo que este pedido criou: { ym, idx } ou null
 function achar(st, cid, id){
@@ -59,6 +101,10 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false } = {}){
   if(ja && !(ja.desfeito && forcar)) return { ok: true, repetido: true, registro: ja };
   const c = p.cliente === 'avulso' ? abaDosAvulsos(st) : (st.clients || []).find(x => x.id === p.cliente);
   if(!c) return { ok: false, motivo: 'esse cliente não está no cadastro do Ritmo' };
+  if(!forcar && p.cliente !== 'avulso'){
+    const mao = jaLancadoAMao(st, c.id, p);
+    if(mao) return { ok: false, motivo: `parece já estar no Ritmo, lançado à mão em ${dataBr(mao.data)} (“${mao.headline}” · ${mao.subcliente}); se for outro vídeo, use o botão` };
+  }
   const id = idDoLancamento(p.chave);
   const valor = p.cliente === 'avulso' ? p.valor : centavos((Number(c.valorPadrao) || 0) + (p.longo ? ACRESCIMO_LONGO : 0));
   let ym = periodoAberto(st, c.id, atual);

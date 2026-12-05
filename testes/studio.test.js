@@ -2,7 +2,7 @@
 // quando dois aparelhos lançam o mesmo vídeo. Dados inventados.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lancarDoStudio, desfazerDoStudio, repararLancados, pedidoLimpo, idDoLancamento } from '../src/studio.js';
+import { lancarDoStudio, desfazerDoStudio, repararLancados, pedidoLimpo, idDoLancamento, jaLancadoAMao, mesmoSubcliente, numeroDoVideo } from '../src/studio.js';
 import { mergeState } from '../src/sync.js';
 
 const base = () => ({
@@ -199,4 +199,58 @@ test('desfazer um avulso tira o lançamento e deixa a aba', () => {
   assert.equal(r.ok, true);
   assert.equal(st.videos.avulsos['2031-03'].length, 0);
   assert.ok(st.clients.some((c) => c.id === 'avulsos'));
+});
+
+// (2026-12-05) Os três lançamentos errados de 05/12: vídeos lançados à mão antes do lançamento automático, que voltaram
+// aprovados depois de uma alteração. Dados no formato dos de verdade (nomes trocados).
+const comAMao = () => {
+  const st = base();
+  st.videos.alfa['2031-03'].push(
+    { id: 'v_m_8', headline: 'Vídeo 8', subcliente: 'joao souza', data: '2031-03-01', valor: 50 },
+    { id: 'v_m_16', headline: 'Vídeo 16', subcliente: 'joao souza', data: '2031-03-01', valor: 50 },
+    { id: 'v_m_tv', headline: 'Tv clinica', subcliente: 'Prata rocha - rodrigo', data: '2031-03-03', valor: 50 },
+    { id: 'v_m_s4', headline: 'semana 04', subcliente: 'OM Spa', data: '2031-03-03', valor: 50 },
+  );
+  return st;
+};
+const aMao = (extra) => pedido({ data: '2031-03-05', ...extra });
+
+test('vídeo já lançado à mão não entra de novo sozinho; pelo botão (forcar) entra', () => {
+  const casos = [
+    aMao({ chave: 'joao-08', headline: 'Vídeo 08', subcliente: 'João Souza', criado: '2031-02-27T22:18:06Z' }),
+    aMao({ chave: 'joao-16', headline: 'alterações do Blight', subcliente: 'João Souza · Vídeo 16', criado: '2031-02-27T22:18:06Z' }), // pedido de um app antigo
+    aMao({ chave: 'rodrigo-telao', headline: 'Vídeo telão', subcliente: 'Rodrigo Prata Rocha', criado: '2031-03-03T14:21:35Z' }),
+  ];
+  for(const p of casos){
+    const st = comAMao(), antes = clone(st);
+    const r = lancarDoStudio(st, p, { atual: '2031-03' });
+    assert.equal(r.ok, false, p.chave); assert.match(r.motivo, /à mão em 0[13]\/03/);
+    assert.deepEqual(st.videos, antes.videos); // nada entrou
+    assert.equal(st.lancadosStudio[p.chave], undefined); // e o livro não marca: o botão continua podendo lançar
+    assert.equal(lancarDoStudio(st, p, { atual: '2031-03', forcar: true }).feito, true);
+  }
+});
+
+test('vídeo novo do mesmo cliente continua lançando sozinho', () => {
+  // outro número; lançamento à mão de antes de o vídeo nascer no Studio (o S04 de outro mês); sem `criado` (app antigo)
+  for(const p of [
+    aMao({ chave: 'joao-02', headline: 'Vídeo 02', subcliente: 'João Souza', criado: '2031-02-27T22:18:06Z' }),
+    aMao({ chave: 'om-jan-s04', headline: 'jan S04', subcliente: 'OM Medical Spa', criado: '2031-03-04T05:09:31Z' }),
+    aMao({ chave: 'om-jan-s02', headline: 'jan S02', subcliente: 'OM Medical Spa', criado: '2031-03-01T00:00:00Z' }),
+    aMao({ chave: 'joao-08-velho', headline: 'Vídeo 08', subcliente: 'João Souza' }),
+  ]) assert.equal(lancarDoStudio(comAMao(), p, { atual: '2031-03' }).feito, true, p.chave);
+  // o próprio lançamento automático anterior (v_st_) não conta como "à mão"
+  const st = comAMao();
+  lancarDoStudio(st, aMao({ chave: 'x1', headline: 'Vídeo 30', subcliente: 'Zeca', criado: '2031-03-01T00:00:00Z' }), { atual: '2031-03' });
+  assert.equal(jaLancadoAMao(st, 'alfa', { headline: 'Vídeo 30', subcliente: 'Zeca', criado: '2031-03-01T00:00:00Z' }), null);
+});
+
+test('mesmo subcliente e número do vídeo', () => {
+  assert.equal(mesmoSubcliente('joao cunha', 'João Cunha · Vídeo 08'), true);
+  assert.equal(mesmoSubcliente('Prata rocha - rodrigo', 'Rodrigo Prata Rocha'), true);
+  assert.equal(mesmoSubcliente('OM Spa', 'OM Medical Spa'), true);
+  assert.equal(mesmoSubcliente('Letícia Dracxler', 'Leticia pessoal'), false);
+  assert.equal(mesmoSubcliente('', 'x'), false);
+  assert.deepEqual(['Vídeo 08', 'Semana 03 v 02', 'jan S04', 'vídeo maior de 2 minutos · jan S04', 'Tv clinica', '18 vídeos - cortes', '03 12'].map(numeroDoVideo), [8, 3, 4, 4, null, null, null]);
+  assert.equal(pedidoLimpo(pedido({ criado: 'lixo' })).criado, undefined);
 });
