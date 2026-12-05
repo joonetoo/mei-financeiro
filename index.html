@@ -2218,79 +2218,82 @@ table.ledger thead th:last-child,table.ledger tbody td:last-child{padding-right:
 }
 
 /* ================================================================
-   STUDIO 2.0 (2026-12-04) — a cara nova do Studio de producao (direcao
-   "Cartolina": creme, tinta preta, cor lisa, tudo em pilula) vestida
-   pelo Ritmo SO quando ele roda dentro do Studio (classe no-studio).
-   So aparencia: nenhuma funcao, dado ou jeito de salvar muda. Aberto
-   sozinho (fora do Studio), o Ritmo continua exatamente como era.
+   STUDIO 2.0 (2026-12-04) — a cara nova do Studio de producao (cores
+   "Cartolina suave": creme, tinta, cor lisa calma, sombra bem leve,
+   tudo em pilula) vestida pelo Ritmo SO quando ele roda dentro do
+   Studio (classe no-studio). So aparencia: nenhuma funcao, dado ou
+   jeito de salvar muda. Aberto sozinho, o Ritmo continua como era.
    As duas letras novas so sao baixadas pelo navegador quando usadas.
    ================================================================ */
 html.no-studio{
   --fonte-logo:'Bricolage Grotesque',system-ui,sans-serif;
-  --bg:#EDE4CF; --surface:#FAF5E8; --surface-wash:#F2EAD7;
-  --ink:#18150F; --ink-soft:#575041; --ink-faint:#7A7260;
-  --hairline:rgba(24,21,15,.10); --hairline-strong:rgba(24,21,15,.22);
-  --sage:#2F7D5B; --sage-wash:#CDE6D2; --sage-deep:#1F5A40;
-  --gold:#7A5200; --gold-wash:#F9E6A6; --gold-deep:#4A3300;
-  --lavender:#3D5FA8; --lavender-wash:#CFDDF6; --lavender-deep:#1D3A6E;
-  --slate:#2F7D5B; --status-ok:#1F5A40; --status-ok-wash:#CDE6D2;
-  --status-warn:#4A3300; --status-warn-wash:#F9E6A6;
-  --accent-soft:#F6CC4A; --accent-wash:rgba(246,204,74,.22);
-  --sidebar:#18150F; --sidebar-raised:#2A2620; --sidebar-ink:#FAF5E8; --oliva:24,21,15;
+  --bg:#E2D9C5; --surface:#F7F2E7; --surface-wash:#ECE5D5;
+  --ink:#1F1C17; --ink-soft:#5A5346; --ink-faint:#7C7464;
+  --hairline:rgba(31,28,23,.09); --hairline-strong:rgba(31,28,23,.20);
+  --sage:#2F7D5B; --sage-wash:#D3E6D4; --sage-deep:#1F5A40;
+  --gold:#6E5208; --gold-wash:#F3E3AE; --gold-deep:#4A3706;
+  --lavender:#2F5F97; --lavender-wash:#D3DFF3; --lavender-deep:#1D3A6E;
+  --slate:#2F7D5B; --status-ok:#1F5A40; --status-ok-wash:#D3E6D4;
+  --status-warn:#4A3706; --status-warn-wash:#F3E3AE;
+  --accent-soft:#E9C766; --accent-wash:rgba(233,199,102,.30);
+  --sidebar:#1F1C17; --sidebar-raised:#322E28; --sidebar-ink:#F7F2E7; --oliva:20,24,26;
   /* a cor de cada cliente e a mesma das agencias no Studio: Fabio amarelo, WAD coral, Wide azul */
-  --chip-0:#F6CC4A; --chip-0-ink:#18150F; --chip-1:#F08A5D; --chip-1-ink:#18150F; --chip-2:#9CB9EC; --chip-2-ink:#18150F;
-  --shadow-xs:none; --shadow-card:none; --shadow-hover:none;
+  --chip-0:#EBCB73; --chip-0-ink:#1F1C17; --chip-1:#EC9A78; --chip-1-ink:#1F1C17; --chip-2:#A9C0E8; --chip-2-ink:#1F1C17;
+  --st2-sombra:0 1px 2px rgba(31,28,23,.04),0 10px 24px -18px rgba(31,28,23,.22);
+  --shadow-xs:none; --shadow-card:var(--st2-sombra); --shadow-hover:var(--st2-sombra);
   --r-card:26px; --r-btn:999px;
 }
 html.escuro.no-studio{
-  --bg:#16130E; --surface:#221E17; --surface-wash:#2C271F;
-  --ink:#F6F0E1; --ink-soft:#C2BAA6; --ink-faint:#958D7A;
-  --hairline:rgba(246,240,225,.10); --hairline-strong:rgba(246,240,225,.22);
-  --sage:#7FCB9F; --sage-wash:#21382B; --sage-deep:#A9E0BF;
-  --gold:#F6CC4A; --gold-wash:#453914; --gold-deep:#F9DD85;
-  --lavender:#9CB9EC; --lavender-wash:#263652; --lavender-deep:#BCD0F5;
-  --slate:#7FCB9F; --status-ok:#A9E0BF; --status-ok-wash:#21382B; --status-warn:#F9DD85; --status-warn-wash:#453914;
-  --accent-soft:#F6CC4A; --accent-wash:rgba(246,204,74,.14);
-  --danger:#F08A5D; --danger-wash:rgba(240,138,93,.16);
-  --sidebar:#2C271F; --sidebar-raised:#3A342A; --sidebar-ink:#F6F0E1; --oliva:44,39,31;
-  --shadow-xs:none; --shadow-card:none; --shadow-hover:none;
+  --bg:#272420; --surface:#322E28; --surface-wash:#3D3831;
+  --ink:#F1EBDD; --ink-soft:#C4BCA9; --ink-faint:#968E7C;
+  --hairline:rgba(241,235,221,.09); --hairline-strong:rgba(241,235,221,.20);
+  --sage:#8ACBA4; --sage-wash:#2B4234; --sage-deep:#B2DFC3;
+  --gold:#E0C06A; --gold-wash:#4A4124; --gold-deep:#EFD78F;
+  --lavender:#A9C0E8; --lavender-wash:#2D3B54; --lavender-deep:#C3D4F2;
+  --slate:#8ACBA4; --status-ok:#B2DFC3; --status-ok-wash:#2B4234; --status-warn:#EFD78F; --status-warn-wash:#4A4124;
+  --accent-soft:#E0C06A; --accent-wash:rgba(224,192,106,.14);
+  --danger:#EE9079; --danger-wash:rgba(238,144,121,.15);
+  --sidebar:#3D3831; --sidebar-raised:#4A443B; --sidebar-ink:#F1EBDD; --oliva:61,56,49;
+  --chip-0:#E0C06A; --chip-1:#E79878; --chip-2:#A9C0E8;
+  --st2-sombra:0 12px 26px -20px rgba(0,0,0,.55);
+  --shadow-xs:none; --shadow-card:var(--st2-sombra); --shadow-hover:var(--st2-sombra);
 }
 html.no-studio body,html.escuro.no-studio body{font-family:'Instrument Sans',system-ui,sans-serif;background:var(--bg);background-attachment:scroll;}
 html.no-studio h1,html.no-studio h2,html.no-studio h3{font-family:var(--fonte-logo);letter-spacing:-.02em;}
-html.no-studio .tr-wm i,html.escuro.no-studio .tr-wm i{color:#F08A5D;}
-/* sem vidro, sem degrade, sem sombra: cartao liso e arredondado */
+html.no-studio .tr-wm i,html.escuro.no-studio .tr-wm i{color:#E08A66;}
+/* sem vidro nem degrade: cartao liso e arredondado, com uma sombra suave (profundidade) */
 html.no-studio .main,html.no-studio .dash .card,html.no-studio .lc-card,html.no-studio .privacy-toggle,
 html.escuro.no-studio .main,html.escuro.no-studio .dash .card,html.escuro.no-studio .lc-card,html.escuro.no-studio .privacy-toggle{
-  background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none;}
+  background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:var(--st2-sombra);}
 html.no-studio .dash .card,html.no-studio .lc-card{border-radius:26px;}
 html.no-studio .dash .card-meta,html.escuro.no-studio .dash .card-meta{background:var(--surface);}
-html.no-studio .lc-card.oc-calc{background:#18150F !important;border:0 !important;}
-html.escuro.no-studio .lc-card.oc-calc{background:#2C271F !important;}
-html.no-studio .rail,html.escuro.no-studio .rail{background:var(--sidebar);border:0;box-shadow:none;}
-html.no-studio .toast{background:#18150F;color:#FAF5E8;}
-html.escuro.no-studio .table-wrap{background:rgba(0,0,0,.14);}
+html.no-studio .lc-card.oc-calc{background:#1F1C17 !important;border:0 !important;}
+html.escuro.no-studio .lc-card.oc-calc{background:#3D3831 !important;}
+html.no-studio .rail,html.escuro.no-studio .rail{background:var(--sidebar);border:0;box-shadow:var(--st2-sombra);}
+html.no-studio .toast{background:#1F1C17;color:#F7F2E7;}
+html.escuro.no-studio .table-wrap{background:rgba(0,0,0,.12);}
 /* seletor das telas e botoes: pilula */
-html.no-studio .screen-nav,html.escuro.no-studio .screen-nav{background:rgba(24,21,15,.07);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none;border-radius:999px;padding:4px;gap:3px;}
-html.escuro.no-studio .screen-nav{background:rgba(246,240,225,.08);}
+html.no-studio .screen-nav,html.escuro.no-studio .screen-nav{background:rgba(31,28,23,.07);-webkit-backdrop-filter:none;backdrop-filter:none;border:0;box-shadow:none;border-radius:999px;padding:4px;gap:3px;}
+html.escuro.no-studio .screen-nav{background:rgba(241,235,221,.08);}
 html.no-studio .screen-nav button{border-radius:999px;font-weight:600;}
-html.no-studio .screen-nav button.active,html.escuro.no-studio .screen-nav button.active{background:var(--surface);color:var(--ink);box-shadow:none;}
 html.no-studio .screen-nav button:not(.active),html.escuro.no-studio .screen-nav button:not(.active){color:var(--ink-soft);}
-html.escuro.no-studio .screen-nav button.active{background:#F6CC4A;color:#18150F;}
-html.no-studio .btn,html.escuro.no-studio .btn{border-radius:999px;border-color:transparent;background:rgba(24,21,15,.07);color:var(--ink);font-weight:600;box-shadow:none;}
-html.escuro.no-studio .btn{background:rgba(246,240,225,.09);}
+html.no-studio .screen-nav button.active{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-xs);}
+html.escuro.no-studio .screen-nav button.active{background:#F1EBDD;color:#272420;box-shadow:none;}
+html.no-studio .btn,html.escuro.no-studio .btn{border-radius:999px;border-color:transparent;background:rgba(31,28,23,.07);color:var(--ink);font-weight:600;box-shadow:none;}
+html.escuro.no-studio .btn{background:rgba(241,235,221,.09);}
 html.no-studio .btn:hover{filter:brightness(.95);}
-html.no-studio .btn.primary{background:#18150F;border-color:#18150F;color:#FAF5E8;}
-html.escuro.no-studio .btn.primary{background:#F6CC4A;border-color:#F6CC4A;color:#18150F;}
-html.no-studio .btn.acao,html.escuro.no-studio .btn.acao,html.no-studio .dash .quick.acao{background:#F6CC4A;border-color:#F6CC4A;color:#18150F;font-weight:700;}
-html.no-studio .btn.gold,html.escuro.no-studio .btn.gold{background:#18150F;border-color:#18150F;color:#F6CC4A;}
-html.escuro.no-studio .btn.gold{background:#F6CC4A;border-color:#F6CC4A;color:#18150F;}
+html.no-studio .btn.primary{background:#1F1C17;border-color:#1F1C17;color:#F7F2E7;}
+html.escuro.no-studio .btn.primary{background:#F1EBDD;border-color:#F1EBDD;color:#272420;}
+html.no-studio .btn.acao,html.no-studio .dash .quick.acao{background:#1F1C17;border-color:#1F1C17;color:#F7F2E7;font-weight:700;}
+html.escuro.no-studio .btn.acao,html.escuro.no-studio .dash .quick.acao{background:#F1EBDD;border-color:#F1EBDD;color:#272420;}
+html.no-studio .btn.gold,html.escuro.no-studio .btn.gold{background:var(--accent-soft);border-color:var(--accent-soft);color:#1F1C17;}
 html.no-studio .btn.gold-line,html.escuro.no-studio .btn.gold-line{background:transparent;border-color:var(--hairline-strong);color:var(--ink);}
 html.no-studio .btn.danger-step,html.no-studio .btn.danger-out{background:transparent;border-color:var(--danger);color:var(--danger);}
 html.no-studio .btn.danger-step.confirming{background:var(--danger);color:#fff;}
-html.no-studio ::selection,html.escuro.no-studio ::selection{background:#F6CC4A;color:#18150F;}
+html.no-studio ::selection,html.escuro.no-studio ::selection{background:#E9C766;color:#1F1C17;}
 /* a barra de andamento do Studio: listrada na diagonal */
-html.no-studio .dash .bar,html.escuro.no-studio .dash .card-meta .bar{border-radius:999px;background:rgba(24,21,15,.08);}
-html.escuro.no-studio .dash .bar,html.escuro.no-studio .dash .card-meta .bar{background:rgba(246,240,225,.10);}
+html.no-studio .dash .bar,html.no-studio .dash .card-meta .bar{border-radius:999px;background:rgba(31,28,23,.08);}
+html.escuro.no-studio .dash .bar,html.escuro.no-studio .dash .card-meta .bar{background:rgba(241,235,221,.10);}
 html.no-studio .dash .bar .fill{--c:var(--sage);border-radius:999px;
   background:repeating-linear-gradient(-45deg,var(--c) 0 7px,color-mix(in srgb,var(--c) 62%,var(--surface)) 7px 14px);background-size:19.8px 100%;}
 @media (prefers-reduced-motion:no-preference){html.no-studio .dash .bar .fill{animation:st2-listras 1.2s linear infinite;}}
