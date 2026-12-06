@@ -2,7 +2,7 @@
    Joel Neto Filmes — Controle Financeiro
    ============================================================ */
 import { createClient } from "@supabase/supabase-js";
-import { mergeState, deepEq, diffState, pareceEstado } from "./sync.js";
+import { mergeState, deepEq, diffState, pareceEstado, juntarCaixa } from "./sync.js";
 import { sessaoAtual, mostrarLogin, sair, emailMascarado } from "./login.js";
 import * as P from "./puro.js";
 import { lancarDoStudio, desfazerDoStudio, repararLancados, nuvemEmDia } from "./studio.js";
@@ -413,14 +413,17 @@ async function recuperarCaixaDeSaida(nuvem){
       // sem saber de qual versao ela partiu, nao da pra juntar com seguranca:
       // guarda a versao do aparelho a parte e fica com a da nuvem
       await guardarCopia(cx.state, 'caixa-sem-base');
-      avisarConflito();
+      avisarConflito('caixa-sem-base');
       apagarCaixaSeIgual(cx);
       continue;
     }
-    const { merged, conflitos } = mergeState(base, local, state);
+    // nuvem gravada bem depois da ultima edicao da caixa: a nuvem e a mais nova e vence no mesmo campo (C05)
+    const { merged, conflitos, venceu } = juntarCaixa(base, local, state, { nuvemEm: lastSyncedAt, caixaEm: cx.t });
     if(conflitos.length){
-      await guardarCopia(JSON.stringify(state), 'recuperado'); // lanca erro se falhar
-      avisarConflito();
+      // a copia guarda o lado que perdeu: a nuvem (regra de sempre) ou a edicao antiga deste aparelho
+      if(venceu === 'nuvem') await guardarCopia(cx.state, 'caixa-antiga'); // lanca erro se falhar
+      else await guardarCopia(JSON.stringify(state), 'recuperado');
+      avisarConflito(venceu === 'nuvem' ? 'caixa-antiga' : null);
     }
     state = merged;
     migrateState();
@@ -608,9 +611,9 @@ async function guardarCopia(json, motivo){
   registrarHistorico({ acao: 'conflito', resumo: `${motivo}: cópia guardada em ${idCopia}` });
   return idCopia;
 }
-function avisarConflito(){
+function avisarConflito(tipo = null){
   const d = new Date();
-  ui.conflito = {quando: `${ddmm(localISO(d))} às ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  ui.conflito = {quando: `${ddmm(localISO(d))} às ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, tipo};
 }
 
 function persist(){
@@ -631,6 +634,9 @@ function persist(){
 let puxando = false;
 let ultimaPuxada = 0;
 async function puxarSeMudou(){
+  // so depois de abrir de vez: no meio da recuperacao da caixa de saida, trocar o estado pela nuvem faria a
+  // recuperacao gravar por cima o que outro aparelho gravou nesse intervalo (auditoria RIT 7 / C05)
+  if(!appCarregado) return;
   if(!state || dirty || saving || puxando) return;
   puxando = true;
   try{
@@ -1842,6 +1848,16 @@ function renderMain(){
 }
 
 function renderConflito(){
+  if(ui.conflito.tipo === 'caixa-sem-base') return `<div class="conflito-banner" role="alert">
+    <span><b>Uma alteração antiga deste aparelho não tinha subido</b> (${esc(ui.conflito.quando)}) e não deu para juntar com segurança. Fiquei com a versão da nuvem.
+    A alteração antiga deste aparelho ficou guardada à parte — nada foi perdido.</span>
+    <button type="button" data-action="conflito-ok">Entendi</button>
+  </div>`;
+  if(ui.conflito.tipo === 'caixa-antiga') return `<div class="conflito-banner" role="alert">
+    <span><b>Uma alteração antiga deste aparelho não tinha subido</b> (${esc(ui.conflito.quando)}). Juntei com a versão da nuvem, que é mais nova; onde as duas mexeram no mesmo item, ficou a da nuvem.
+    A alteração antiga deste aparelho ficou guardada à parte — nada foi perdido.</span>
+    <button type="button" data-action="conflito-ok">Entendi</button>
+  </div>`;
   return `<div class="conflito-banner" role="alert">
     <span><b>O mesmo item foi mudado aqui e em outro aparelho</b> (${esc(ui.conflito.quando)}). Juntei tudo e, nesse item, ficou o que você fez neste aparelho.
     A versão do outro aparelho ficou guardada à parte — nada foi perdido.</span>

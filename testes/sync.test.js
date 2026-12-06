@@ -2,7 +2,7 @@
 // Dados inventados — nada daqui é real. Rodar: npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeState, diffState, deepEq, pareceEstado } from '../src/sync.js';
+import { mergeState, diffState, deepEq, pareceEstado, juntarCaixa, nuvemMaisNovaQueCaixa, FOLGA_CAIXA_MS } from '../src/sync.js';
 
 const copia = x => JSON.parse(JSON.stringify(x));
 function base(){
@@ -339,4 +339,52 @@ test('pareceEstado: só aceita o que tem cara de dados do Ritmo', () => {
   assert.ok(!pareceEstado({ clients: {}, business: {} }), 'clients tem que ser lista');
   assert.ok(!pareceEstado({ clients: [], business: [] }), 'business tem que ser objeto');
   assert.ok(!pareceEstado({ clients: 'x', business: 'y' }), 'o teste antigo (só "existe") deixava isto passar');
+});
+
+// ---- caixa de saída: quem vence quando a nuvem é mais nova (auditoria C05, 06/12/2026) ----
+const T0 = Date.parse('2031-03-10T12:00:00Z');
+test('caixa antiga x nuvem refeita depois: a nuvem vence no mesmo campo, o resto junta dos dois lados', () => {
+  const b = base();
+  const cel = copia(b); cel.videos.alfa['2031-03'][0].valor = 55;           // ficou parado no celular
+  cel.videos.alfa['2031-03'].push({ id: 'v3', headline: 'Só no celular', data: '2031-03-04', valor: 50 });
+  const mac = copia(b); mac.videos.alfa['2031-03'][0].valor = 60;           // refeito no Mac, dias depois
+  mac.metas = { '2031-03': 9000 };
+  const r = juntarCaixa(b, cel, mac, { caixaEm: T0, nuvemEm: new Date(T0 + 2 * 86400000).toISOString() });
+  assert.equal(r.venceu, 'nuvem');
+  assert.equal(r.merged.videos.alfa['2031-03'].find(v => v.id === 'v1').valor, 60);
+  assert.ok(r.merged.videos.alfa['2031-03'].some(v => v.id === 'v3'), 'o que só o celular fez continua entrando');
+  assert.deepEqual(r.merged.metas, { '2031-03': 9000 });
+  assert.equal(r.conflitos.length, 1);
+  assert.equal(r.conflitos[0].remoto, 55, 'o valor do aparelho é o que vai para a cópia');
+});
+test('caixa mais nova que a nuvem: regra de sempre (fica a daqui)', () => {
+  const b = base();
+  const cel = copia(b); cel.videos.alfa['2031-03'][0].valor = 55;
+  const mac = copia(b); mac.videos.alfa['2031-03'][0].valor = 60;
+  const r = juntarCaixa(b, cel, mac, { caixaEm: T0, nuvemEm: new Date(T0 - 3600000).toISOString() });
+  assert.equal(r.venceu, 'aparelho');
+  assert.equal(r.merged.videos.alfa['2031-03'].find(v => v.id === 'v1').valor, 55);
+});
+test('resposta perdida: a nuvem gravada segundos depois da edição não conta como mais nova', () => {
+  // o próprio aparelho mandou "5" e seguiu digitando "55"; a gravação do "5" chegou 20 s depois e a resposta se perdeu
+  const b = base();
+  const cel = copia(b); cel.videos.alfa['2031-03'][0].valor = 55;
+  const nuvem = copia(b); nuvem.videos.alfa['2031-03'][0].valor = 5;
+  const r = juntarCaixa(b, cel, nuvem, { caixaEm: T0, nuvemEm: new Date(T0 + 20000).toISOString() });
+  assert.equal(r.venceu, 'aparelho');
+  assert.equal(r.merged.videos.alfa['2031-03'].find(v => v.id === 'v1').valor, 55);
+});
+test('hora que falta ou estranha: fica a regra de sempre', () => {
+  assert.equal(nuvemMaisNovaQueCaixa(null, T0), false);
+  assert.equal(nuvemMaisNovaQueCaixa('lixo', T0), false);
+  assert.equal(nuvemMaisNovaQueCaixa(new Date(T0 + 86400000).toISOString(), undefined), false);
+  assert.equal(nuvemMaisNovaQueCaixa(new Date(T0 + FOLGA_CAIXA_MS + 1000).toISOString(), T0), true);
+  assert.equal(nuvemMaisNovaQueCaixa(new Date(T0 + FOLGA_CAIXA_MS).toISOString(), T0), false);
+});
+test('nuvem mais nova: apagar na nuvem não vence edição antiga do aparelho (editar sempre vence apagar)', () => {
+  const b = base();
+  const cel = copia(b); cel.videos.alfa['2031-03'][1].valor = 45;
+  const mac = copia(b); mac.videos.alfa['2031-03'] = mac.videos.alfa['2031-03'].filter(v => v.id !== 'v2');
+  const r = juntarCaixa(b, cel, mac, { caixaEm: T0, nuvemEm: new Date(T0 + 86400000).toISOString() });
+  assert.equal(r.merged.videos.alfa['2031-03'].find(v => v.id === 'v2')?.valor, 45);
 });

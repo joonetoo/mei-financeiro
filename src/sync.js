@@ -227,3 +227,23 @@ export function diffState(antes, depois){
 export function pareceEstado(x){
   return isObj(x) && Array.isArray(x.clients) && isObj(x.business);
 }
+
+// Recuperar a caixa de saída (edição que ficou parada no aparelho e só sobe ao reabrir) — auditoria C05, 06/12/2026.
+// A regra "no conflito fica a daqui" parte da ideia de que a daqui é a ação mais recente. Na caixa de saída nem sempre:
+// se a nuvem foi gravada DEPOIS da última edição da caixa ("não salvou no celular, refiz no Mac"), a nuvem é a mais
+// nova e vence nos itens que os dois mudaram; a versão do aparelho vai para a cópia. A folga cobre a gravação que este
+// próprio aparelho mandou e cuja resposta se perdeu (chega na nuvem até ~27 s depois de sair) e relógio um pouco
+// adiantado ou atrasado: só vale "nuvem mais nova" quando ela é bem mais nova que a caixa.
+export const FOLGA_CAIXA_MS = 60 * 1000;
+export function nuvemMaisNovaQueCaixa(nuvemEm, caixaEm){
+  const n = Date.parse(nuvemEm), c = Number(caixaEm);
+  if(!Number.isFinite(n) || !Number.isFinite(c) || c <= 0) return false; // sem saber, fica a regra de sempre
+  return n > c + FOLGA_CAIXA_MS;
+}
+export function juntarCaixa(base, local, nuvem, { nuvemEm, caixaEm } = {}){
+  if(!nuvemMaisNovaQueCaixa(nuvemEm, caixaEm)) return { ...mergeState(base, local, nuvem), venceu: 'aparelho' };
+  // mesma junção com os lados trocados: o que só um lado mudou continua entrando dos dois lados; muda só quem
+  // fica quando os dois mexeram no mesmo campo
+  const { merged, conflitos } = mergeState(base, nuvem, local);
+  return { merged, conflitos, venceu: 'nuvem' };
+}
