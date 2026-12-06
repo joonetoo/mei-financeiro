@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test \"testes/*.test.js\"",
-    "deploy": "npm test && vite build && gh-pages -d dist",
+    "deploy": "node -e \"console.error('Aposentado em 06/12/2026 (auditoria C30): o link mei-financeiro virou um aviso que leva ao Studio. O Ritmo publica só pelo Studio: cd \\\"../Studio de produção/app\\\" && npm run deploy. Para voltar o site antigo: npm run deploy-antigo-mei-financeiro.');process.exit(1)\"",
+    "deploy-antigo-mei-financeiro": "npm test && vite build && gh-pages -d dist",
     "deploy-beta": "npm test && vite build --mode beta && gh-pages -d dist -r https://github.com/joonetoo/mei-beta.git"
   },
   "dependencies": {

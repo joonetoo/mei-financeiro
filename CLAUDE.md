@@ -1,5 +1,11 @@
 # Ritmo (antigo App MEI) — central do Joel
 
+> **06/12/2026, auditoria C30: o link https://joonetoo.github.io/mei-financeiro/ foi aposentado.** Virou uma página que leva
+> ao Studio (gh-pages `c00a475`, com um service worker que apaga só a cópia velha do esqueleto e se desliga; a caixa de
+> saída do aparelho fica e o Ritmo de dentro do Studio a recupera). `npm run deploy` daqui recusa: o Ritmo publica só pelo
+> Studio. Voltar atrás: reverter `c00a475` no gh-pages ou `npm run deploy-antigo-mei-financeiro`. Ler o Ritmo sozinho:
+> https://joonetoo.github.io/studio/ritmo/ (mesmo login).
+
 > **Sessão na nuvem:** este arquivo mora na raiz do repositório (a pasta do código).
 > Na nuvem NÃO publique (`npm run deploy`) e não escreva na linha real `jnf-financeiro-v1`: só mexa no código, teste na cópia `jnf-financeiro-teste`, faça commit num ramo e deixe a publicação pro Joel/Mac.
 
