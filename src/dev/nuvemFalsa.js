@@ -196,7 +196,17 @@ export function criarNuvemFalsa(chave){
     async existeComPrefixo(prefixo){
       return [...linhas.keys()].some(k => k.startsWith(prefixo));
     },
-    async historico(){ /* o cofre de verdade nao e tocado */ },
+    // o cofre de verdade nao e tocado: aqui as linhas so entram no cofre de mentira (para o motivo das copias)
+    async historico(novas){
+      for(const l of novas || []) if(l && l.chave === chave) cofre.push({quando: l.quando, aparelho: l.aparelho, resumo: l.resumo});
+    },
+    // as copias de conflito (so id e hora), as mais novas primeiro
+    async listarCopias(key){
+      await new Promise(r => setTimeout(r, 300));
+      if(window.__copiasFalha) throw new Error('lista de mentira fora do ar');
+      return [...linhas.entries()].filter(([k]) => k.startsWith(key + '-conflito-'))
+        .map(([id, l]) => ({id, updatedAt: l.updated_at})).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, 30);
+    },
     // o cofre de mentira (so leitura), para o Historico de lancamentos; window.__cofreFalha = true simula a falha
     async lerCofre(key, desde, ate){
       await new Promise(r => setTimeout(r, 400));

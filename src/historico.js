@@ -163,6 +163,47 @@ export function repetidos(entradas, naoRepetidos = {}){
   }
   return out;
 }
+// Os pares de um mês (pelo dia em que entraram), cada par uma vez, guardando o mais novo dos dois.
+// { pares: Map(k → { tipo, novo }), repetido: n, conferir: n }
+export function paresDoMes(entradas, rep, ym){
+  const todas = entradas || [];
+  const porKey = Object.fromEntries(todas.map((e) => [e.key, e]));
+  const pares = new Map();
+  for(const e of todas){
+    if(mesDaEntrada(e) !== ym) continue;
+    const r = rep && rep[e.key]; if(!r) continue;
+    for(const c of r.com){
+      const o = porKey[c.key]; if(!o) continue;
+      const k = [e.key, o.key].sort().join('|');
+      if(pares.has(k)) continue;
+      pares.set(k, { tipo: c.tipo, novo: momento(e) >= momento(o) ? e : o });
+    }
+  }
+  const repetido = [...pares.values()].filter((p) => p.tipo === 'repetido').length;
+  return { pares, repetido, conferir: pares.size - repetido };
+}
+// (auditoria C18, 2026-12-06) O aviso fora da tela Histórico: os pares do mês atual e do anterior.
+// { repetido, conferir, mes } — `mes` = o mais novo dos dois que tem algum par (para a tela abrir nele), ou null.
+// Roda a cada desenho da tela: só olha os grupos (cliente + aba) que têm alguma entrada desses dois meses (um par
+// só existe dentro do mesmo grupo), então o resultado é o mesmo de contar tudo, com uma fração da conta.
+export function alertaDeRepetidos(entradas, naoRepetidos, atual){
+  const [y, m] = String(atual).split('-').map(Number);
+  const anterior = m === 1 ? `${y - 1}-12` : `${y}-${p2(m - 1)}`;
+  const grupos = new Set();
+  for(const e of entradas || []){ const md = mesDaEntrada(e); if(md === atual || md === anterior) grupos.add(`${e.cliente}|${e.ym}`); }
+  const doGrupo = (entradas || []).filter((e) => grupos.has(`${e.cliente}|${e.ym}`));
+  const rep = repetidos(doGrupo, naoRepetidos || {});
+  // o mesmo par pode aparecer nos dois meses (um vídeo em cada): conta uma vez só
+  const todos = new Map();
+  let mes = null;
+  for(const ym of [atual, anterior]){
+    const p = paresDoMes(doGrupo, rep, ym);
+    for(const [k, v] of p.pares) if(!todos.has(k)) todos.set(k, v);
+    if(!mes && p.pares.size) mes = ym;
+  }
+  const repetido = [...todos.values()].filter((p) => p.tipo === 'repetido').length;
+  return { repetido, conferir: todos.size - repetido, mes };
+}
 // marca o par como "não é repetido" (só acrescenta)
 export function marcarNaoRepetido(st, idA, idB){
   if(!st.naoRepetidos || typeof st.naoRepetidos !== 'object' || Array.isArray(st.naoRepetidos)) st.naoRepetidos = {};

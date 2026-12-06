@@ -164,3 +164,29 @@ test('valor guardado como texto ("55,00") aparece como 55 no Histórico, não R$
   const st = { videos: { c1: { '2031-03': [{ id: 'm1', headline: 'x', subcliente: 'Y', data: '2031-03-01', valor: '55,00' }] } }, lancadosStudio: {} };
   assert.equal(entradasDoHistorico(st)[0].valor, 55);
 });
+
+// ---- auditoria C18 (2026-12-06): o aviso de repetido fora da tela Histórico
+import { paresDoMes, alertaDeRepetidos } from '../src/historico.js';
+test('alertaDeRepetidos: conta os pares do mês atual e do anterior; diz em que mês abrir', () => {
+  const e = (key, ym, data, headline, sub = 'Fulana') => ({ key, id: key, cliente: 'wide', ym, headline, subcliente: sub, valor: 50, data, origem: 'manual', quando: null });
+  const todas = [
+    e('a', '2031-03', '2031-03-02', 'semana 01'), e('b', '2031-03', '2031-03-02', 'semana 01'),   // repetido em março
+    e('c', '2031-01', '2031-01-05', 'semana 02'), e('d', '2031-01', '2031-01-05', 'semana 02'),   // repetido em janeiro (fora)
+  ];
+  const rep = repetidos(todas);
+  assert.equal(paresDoMes(todas, rep, '2031-03').repetido, 1);
+  assert.deepEqual(alertaDeRepetidos(todas, {}, '2031-04'), { repetido: 1, conferir: 0, mes: '2031-03' });
+  assert.deepEqual(alertaDeRepetidos(todas, {}, '2031-03'), { repetido: 1, conferir: 0, mes: '2031-03' });
+  assert.deepEqual(alertaDeRepetidos(todas, {}, '2031-06'), { repetido: 0, conferir: 0, mes: null });
+  // janeiro: o "anterior" de janeiro é dezembro do ano antes
+  assert.deepEqual(alertaDeRepetidos(todas, {}, '2031-02').mes, '2031-01');
+  // "não é repetido" tira do aviso
+  const naoRep = { [chaveDoPar('a', 'b')]: true };
+  assert.deepEqual(alertaDeRepetidos(todas, naoRep, '2031-03'), { repetido: 0, conferir: 0, mes: null });
+});
+test('alertaDeRepetidos: par com um vídeo em cada mês (virada do mês) conta uma vez só', () => {
+  const e = (key, data, origem, extra = {}) => ({ key, id: key, cliente: 'wide', ym: '2031-03', headline: 'semana 01', subcliente: 'Fulana', valor: 50, data, origem, quando: Date.parse(`${data}T12:00:00`), ...extra });
+  const todas = [e('a', '2031-02-27', 'manual'), e('b', '2031-03-02', 'studio')];
+  const r = alertaDeRepetidos(todas, {}, '2031-03');
+  assert.equal(r.repetido + r.conferir, 1);
+});

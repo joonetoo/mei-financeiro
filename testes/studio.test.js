@@ -306,3 +306,61 @@ test('dois vídeos na mesma semana (vid01, vid02): o vid02 lança mesmo com o vi
   st2.videos.alfa['2031-03'].push({ id: 'v_m_s3', headline: 'jan S03', subcliente: 'OM Spa', data: '2031-03-04', valor: 50 });
   assert.equal(lancarDoStudio(st2, p, { atual: '2031-03' }).ok, false); // à mão sem vid: pode ser este
 });
+
+// ---- auditoria C18 (2026-12-06): vídeo do Studio apagado à mão em Lançamentos
+import { livroParaStudio } from '../src/studio.js';
+const apagarAMao = (st, id) => { for(const ym of Object.keys(st.videos.alfa)) st.videos.alfa[ym] = st.videos.alfa[ym].filter((x) => x.id !== id); };
+
+test('apagado à mão: o Studio vê "sumiu" (sem mudar o livro de verdade); o que está no Ritmo não leva a marca', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  lancarDoStudio(st, pedido({ chave: 'fulana-mar-s04', headline: 'semana 04' }), { atual: '2031-03' });
+  apagarAMao(st, 'v_st_fulana-mar-s03');
+  const antes = clone(st.lancadosStudio);
+  const l = livroParaStudio(st);
+  assert.equal(l['fulana-mar-s03'].sumiu, true);
+  assert.equal(l['fulana-mar-s04'].sumiu, undefined);
+  assert.deepEqual(st.lancadosStudio, antes);                       // só a cópia leva a marca
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].sumiu, undefined);
+  desfazerDoStudio(st, 'fulana-mar-s04');
+  assert.equal(livroParaStudio(st)['fulana-mar-s04'].sumiu, undefined); // desfeito não é "sumiu"
+  assert.deepEqual(livroParaStudio({}), {});
+});
+
+test('apagado à mão: sozinho não volta; pelo botão (forcar) volta, uma vez só', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03', agora: '2031-03-15T13:00:00.000Z' });
+  apagarAMao(st, 'v_st_fulana-mar-s03');
+  assert.equal(lancarDoStudio(st, pedido(), { atual: '2031-03' }).repetido, true);
+  assert.equal(st.videos.alfa['2031-03'].some((x) => x.id === 'v_st_fulana-mar-s03'), false);
+  const r = lancarDoStudio(st, pedido(), { atual: '2031-03', forcar: true, agora: '2031-03-16T10:00:00.000Z' });
+  assert.equal(r.feito, true);
+  assert.equal(st.videos.alfa['2031-03'].filter((x) => x.id === 'v_st_fulana-mar-s03').length, 1);
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].origem, 'forcado');
+  assert.deepEqual(st.lancadosStudio['fulana-mar-s03'].lancadoEm, ['2031-03-16T10:00:00.000Z']);
+  // está de volta: o botão de novo não duplica
+  assert.equal(lancarDoStudio(st, pedido(), { atual: '2031-03', forcar: true }).repetido, true);
+  assert.equal(st.videos.alfa['2031-03'].filter((x) => x.id === 'v_st_fulana-mar-s03').length, 1);
+  assert.equal(livroParaStudio(st)['fulana-mar-s03'].sumiu, undefined);
+});
+
+test('lançado e ainda no Ritmo: o botão (forcar) não lança de novo', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  const antes = clone(st);
+  assert.equal(lancarDoStudio(st, pedido(), { atual: '2031-03', forcar: true }).repetido, true);
+  assert.deepEqual(st, antes);
+});
+
+test('relançar o apagado à mão confere "já lançado à mão" (o motivo comum de apagar); "mesmo assim" lança', () => {
+  const st = base();
+  // à mão no dia 15, depois o Studio lançou o mesmo (nasceu no dia 14), e o Joel apagou o do Studio
+  st.videos.alfa['2031-03'].push({ id: 'v_mao', headline: 'semana 03', subcliente: 'Fulana', data: '2031-03-15', valor: 50 });
+  lancarDoStudio(st, pedido({ criado: '2031-03-14T12:00:00' }), { atual: '2031-03', forcar: true });
+  apagarAMao(st, 'v_st_fulana-mar-s03');
+  const r = lancarDoStudio(st, pedido({ criado: '2031-03-14T12:00:00' }), { atual: '2031-03', forcar: true });
+  assert.equal(r.ok, false); assert.match(r.motivo, /à mão/);
+  assert.equal(st.videos.alfa['2031-03'].some((x) => x.id === 'v_st_fulana-mar-s03'), false);
+  const r2 = lancarDoStudio(st, pedido({ criado: '2031-03-14T12:00:00' }), { atual: '2031-03', forcar: true, mesmoAssim: true });
+  assert.equal(r2.feito, true);
+});

@@ -104,16 +104,21 @@ function achar(st, cid, id){
 
 // Lança um vídeo. `atual` = "AAAA-MM" de hoje. `forcar` = o Joel pediu pelo botão (relança o que foi desfeito).
 // Devolve { ok:true, feito:true, registro } | { ok:true, repetido:true, registro } | { ok:false, motivo }
-export function lancarDoStudio(st, pedido, { atual, forcar = false, agora = new Date().toISOString() } = {}){
+// `mesmoAssim` = o Joel confirmou de novo depois do aviso "parece já estar no Ritmo, lançado à mão".
+export function lancarDoStudio(st, pedido, { atual, forcar = false, mesmoAssim = false, agora = new Date().toISOString() } = {}){
   const p = pedidoLimpo(pedido);
   if(!p) return { ok: false, motivo: 'pedido fora do formato' };
   if(!st.lancadosStudio || typeof st.lancadosStudio !== 'object') st.lancadosStudio = {};
   const livro = st.lancadosStudio;
   const ja = livro[p.chave];
-  if(ja && !(ja.desfeito && forcar)) return { ok: true, repetido: true, registro: ja };
+  // (2026-12-06, auditoria C18) o livro diz "lançado" mas o vídeo foi apagado à mão em Lançamentos: sozinho não volta
+  // (o Joel apagou de propósito); pelo botão (`forcar`), volta. Antes o botão respondia "já lançado" e nada acontecia.
+  const sumiu = !!(ja && !ja.desfeito && ja.id && !achar(st, ja.cliente, ja.id));
+  if(ja && !(forcar && (ja.desfeito || sumiu))) return { ok: true, repetido: true, registro: ja };
   const c = p.cliente === 'avulso' ? abaDosAvulsos(st) : (st.clients || []).find(x => x.id === p.cliente);
   if(!c) return { ok: false, motivo: 'esse cliente não está no cadastro do Ritmo' };
-  if(!forcar && p.cliente !== 'avulso'){
+  // relançar o que foi apagado à mão também confere: o motivo mais comum de apagar é ter entrado repetido
+  if((!forcar || (sumiu && !mesmoAssim)) && p.cliente !== 'avulso'){
     const mao = jaLancadoAMao(st, c.id, p);
     if(mao) return { ok: false, motivo: `parece já estar no Ritmo, lançado à mão em ${dataBr(mao.data)} (“${mao.headline}” · ${mao.subcliente}); se for outro vídeo, use o botão` };
   }
@@ -139,6 +144,20 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false, agora = new 
     lancadoEm: [agora], origem: forcar ? 'forcado' : 'auto', ...(p.titulo ? { titulo: p.titulo } : {}), ...(p.criado ? { criado: p.criado } : {}) };
   livro[p.chave] = registro;
   return { ok: true, feito: true, registro };
+}
+
+// O livro como o Studio vê (2026-12-06, auditoria C18): uma CÓPIA, com `sumiu: true` nas linhas lançadas cujo vídeo
+// não está mais no Ritmo (apagado à mão). Nunca muda o livro de verdade: `sumiu` é calculado na hora, não é gravado.
+export function livroParaStudio(st){
+  const livro = st && st.lancadosStudio;
+  if(!livro || typeof livro !== 'object') return {};
+  const out = {};
+  for(const [chave, reg] of Object.entries(livro)){
+    if(!reg || typeof reg !== 'object'){ out[chave] = reg; continue; }
+    const sumiu = !reg.desfeito && !!reg.id && !achar(st, reg.cliente, reg.id);
+    out[chave] = sumiu ? { ...reg, sumiu: true } : reg;
+  }
+  return out;
 }
 
 // A aba esporádica dos avulsos: a de id `avulsos` se existe; senão uma esporádica com "avuls" no nome; senão cria

@@ -919,6 +919,33 @@ datalist{}
 .conflito-banner{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 16px;padding:14px 16px;border-radius:16px;background:var(--gold-wash);border:1px solid rgba(138,100,22,.35);color:var(--gold-deep);font-size:13.5px;line-height:1.45;}
 .conflito-banner span{flex:1 1 280px;}
 .conflito-banner button{border:0;background:var(--gold-deep);color:var(--gold-wash);border-radius:999px;padding:9px 18px;font-weight:700;min-height:40px;}
+/* auditoria C18 (2026-12-06): o aviso leva às cópias; contador de repetidos na barra; cópias em Configurações */
+.conflito-banner .conflito-acoes{flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap;}
+.conflito-banner button.conflito-ver{background:transparent;color:var(--gold-deep);box-shadow:inset 0 0 0 1.5px var(--gold-deep);}
+.nv-alerta{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:999px;
+  background:var(--danger);color:#FFF8EE;font-size:11px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:0;}
+.nv-alerta.leve{background:var(--gold);}
+html.studio-pe .screen-nav button .nv-alerta,html.studio-largo .screen-nav button .nv-alerta{margin-left:5px;}
+.copias{display:flex;flex-direction:column;gap:8px;max-width:720px;}
+.copia-linha{border:1px solid var(--hairline-strong);border-radius:16px;background:var(--surface);padding:12px 14px;}
+.copia-topo{display:flex;align-items:center;gap:12px;}
+.copia-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.copia-txt b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;}
+.copia-txt span{color:var(--ink-soft);font-size:13px;}
+.copia-dif{margin-top:10px;padding-top:10px;border-top:1px solid var(--hairline);display:flex;flex-direction:column;gap:10px;font-size:13px;}
+.copia-bloco b{font-weight:700;color:var(--ink);}
+.copia-bloco > span{color:var(--ink-soft);}
+.copia-bloco.forte > span{display:block;margin-top:2px;}
+.copia-bloco.forte b{color:var(--danger);}
+.copia-bloco ul{margin:6px 0 0;padding:0 0 0 18px;color:var(--ink);line-height:1.5;}
+.copia-bloco li.copia-mais{list-style:none;margin-left:-18px;color:var(--ink-soft);}
+.copia-nota{margin:0;color:var(--ink-soft);font-size:13px;}
+.copia-nota.erro{color:var(--danger);}
+.copias .copias-de-novo{align-self:flex-start;}
+@media (max-width:760px){
+  .copia-topo{flex-wrap:wrap;}
+  .copia-topo .btn{width:100%;}
+}
 .toast{
   position:fixed;
   bottom:22px;

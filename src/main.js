@@ -5,8 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import { mergeState, deepEq, diffState, pareceEstado, juntarCaixa } from "./sync.js";
 import { sessaoAtual, mostrarLogin, sair, emailMascarado } from "./login.js";
 import * as P from "./puro.js";
-import { lancarDoStudio, desfazerDoStudio, repararLancados, nuvemEmDia } from "./studio.js";
-import { entradasDoHistorico, repetidos, filtrar, contarOrigens, porDia, mesesDoHistorico, marcarNaoRepetido, momento } from "./historico.js";
+import { lancarDoStudio, desfazerDoStudio, repararLancados, nuvemEmDia, livroParaStudio } from "./studio.js";
+import { quandoDaCopia, motivoDaCopia, diferencaDaCopia, janelaDoCofre, dataBrDaCopia } from "./copias.js";
+import { entradasDoHistorico, repetidos, filtrar, contarOrigens, porDia, mesesDoHistorico, marcarNaoRepetido, momento, paresDoMes, alertaDeRepetidos } from "./historico.js";
 import { localISO, addDays, shiftYm, ymDiff, parseBRL, centavos, esc, initials } from "./puro.js";
 import { criarFetchComLimite, comLimite, LIMITE_LEITURA_MS, LIMITE_GRAVACAO_MS, FOLGA_MS } from "./rede.js";
 
@@ -118,6 +119,17 @@ window.storage = {
       .limit(1));
     if (error) throw error;
     return !!(data && data.length);
+  },
+  // (auditoria C18, 2026-12-06) As cópias de conflito desta chave: só id e hora, as mais novas primeiro. Só LÊ.
+  async listarCopias(key) {
+    const { data, error } = await lendo(supabase
+      .from("app_data")
+      .select("id, updated_at")
+      .like("id", key + "-conflito-%")
+      .order("updated_at", { ascending: false })
+      .limit(30));
+    if (error) throw error;
+    return (data || []).map(l => ({ id: l.id, updatedAt: l.updated_at }));
   },
   // "Cofre": tabela app_historico, onde o app so consegue ACRESCENTAR (nunca
   // mudar nem apagar). Guarda o que mudou em cada gravacao + uma foto por dia.
@@ -232,6 +244,7 @@ const LS = {
   fotoData: `jnf-last-foto-date:${STORAGE_KEY}`,
   outbox: `jnf-outbox:${STORAGE_KEY}:`,       // + id da aba
   histFila: `jnf-hist-fila:${STORAGE_KEY}`,
+  conflito: `ritmo-conflito-aviso:${STORAGE_KEY}`, // o aviso de conflito fica até o "Entendi" (auditoria C18)
   ordem: `ritmo-ordem:${STORAGE_KEY}`,        // lista de videos virada (so tela, por aparelho)
 };
 const TAB_ID = uid('aba');
@@ -614,6 +627,17 @@ async function guardarCopia(json, motivo){
 function avisarConflito(tipo = null){
   const d = new Date();
   ui.conflito = {quando: `${ddmm(localISO(d))} às ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, tipo};
+  // (auditoria C18, 2026-12-06) guardado no aparelho: antes, recarregar a página sumia com o aviso sem ninguém ler
+  lsSet(LS.conflito, JSON.stringify(ui.conflito));
+  ui.copias = null; // a lista de Configurações lê de novo (tem cópia nova)
+}
+// o aviso guardado (só tela: quando e tipo; nunca dados)
+function avisoDeConflitoGuardado(){
+  try{
+    const a = JSON.parse(lsGet(LS.conflito) || 'null');
+    if(a && typeof a.quando === 'string' && a.quando.length < 40) return { quando: a.quando, tipo: typeof a.tipo === 'string' ? a.tipo : null };
+  }catch(e){}
+  return null;
 }
 
 function persist(){
@@ -879,7 +903,8 @@ let ui = {
   deleteArm: {}, // key -> timestamp, for two-step delete buttons
   toast: null,
   valuesHidden: false, // privacy toggle — device-local preference, not synced
-  conflito: null, // {quando} — aviso de que os dois aparelhos mudaram o mesmo item (ver juntarComNuvem)
+  conflito: avisoDeConflitoGuardado(), // {quando, tipo} — aviso de que os dois aparelhos mudaram o mesmo item (ver juntarComNuvem); fica até o "Entendi"
+  copias: null, // cópias de conflito para Configurações: {estado:'lendo'|'ok'|'falhou', lista, t}
   pendingImport: null, // {data, fileName} — set while confirming a restore, before it overwrites everything
   restaurando: false // true enquanto a copia de seguranca de antes de restaurar esta subindo
 };
@@ -1754,7 +1779,11 @@ function render(){
   const painel = ui.screen==='painel';
   // secao aberta: Painel, Lancamentos (um cliente), Notas emitidas ou Configuracoes
   const secao = painel ? 'painel' : ui.tab==='FATURAMENTO' ? 'notas' : ui.tab==='CONFIG' ? 'config' : ui.tab==='ORCAMENTOS' ? 'orc' : ui.tab==='HISTORICO' ? 'hist' : 'lanc';
-  const navBtn = (id, icone, rotulo, curto) => `<button type="button" class="${secao===id?'active':''}" data-action="switch-screen" data-screen="${id}" aria-pressed="${secao===id}" aria-label="${rotulo}">${icone}${curto ? `<span class="nv-longo">${rotulo}</span><span class="nv-curto">${curto}</span>` : `<span>${rotulo}</span>`}</button>`;
+  // (auditoria C18, 2026-12-06) repetido/conferir do mês atual e do anterior aparece na barra, fora da tela Histórico
+  const alerta = alertaNaBarra(), nAlerta = alerta.repetido + alerta.conferir;
+  const textoAlerta = alerta.repetido ? `${plural(alerta.repetido, 'vídeo parece', 'vídeos parecem')} ter entrado duas vezes${alerta.conferir ? `, ${plural(alerta.conferir, 'outro', 'outros')} para conferir` : ''}` : `${plural(alerta.conferir, 'lançamento', 'lançamentos')} para conferir`;
+  const marca = (id) => id === 'hist' && nAlerta ? `<span class="nv-alerta${alerta.repetido ? '' : ' leve'}" aria-hidden="true">${nAlerta > 9 ? '9+' : nAlerta}</span>` : '';
+  const navBtn = (id, icone, rotulo, curto) => `<button type="button" class="${secao===id?'active':''}" data-action="switch-screen" data-screen="${id}" aria-pressed="${secao===id}" aria-label="${rotulo}${marca(id) ? `: ${textoAlerta}` : ''}"${marca(id) ? ` title="${textoAlerta} (este mês ou o anterior)"` : ''}>${icone}${curto ? `<span class="nv-longo">${rotulo}</span><span class="nv-curto">${curto}</span>` : `<span>${rotulo}</span>`}${marca(id)}</button>`;
   const ae = document.activeElement;
   const metaSel = ae && ae.id==='meta-in' ? [ae.selectionStart, ae.selectionEnd] : null;
   app.innerHTML = `
@@ -1851,17 +1880,17 @@ function renderConflito(){
   if(ui.conflito.tipo === 'caixa-sem-base') return `<div class="conflito-banner" role="alert">
     <span><b>Uma alteração antiga deste aparelho não tinha subido</b> (${esc(ui.conflito.quando)}) e não deu para juntar com segurança. Fiquei com a versão da nuvem.
     A alteração antiga deste aparelho ficou guardada à parte — nada foi perdido.</span>
-    <button type="button" data-action="conflito-ok">Entendi</button>
+    <span class="conflito-acoes"><button type="button" class="conflito-ver" data-action="conflito-ver">Ver as cópias</button><button type="button" data-action="conflito-ok">Entendi</button></span>
   </div>`;
   if(ui.conflito.tipo === 'caixa-antiga') return `<div class="conflito-banner" role="alert">
     <span><b>Uma alteração antiga deste aparelho não tinha subido</b> (${esc(ui.conflito.quando)}). Juntei com a versão da nuvem, que é mais nova; onde as duas mexeram no mesmo item, ficou a da nuvem.
     A alteração antiga deste aparelho ficou guardada à parte — nada foi perdido.</span>
-    <button type="button" data-action="conflito-ok">Entendi</button>
+    <span class="conflito-acoes"><button type="button" class="conflito-ver" data-action="conflito-ver">Ver as cópias</button><button type="button" data-action="conflito-ok">Entendi</button></span>
   </div>`;
   return `<div class="conflito-banner" role="alert">
     <span><b>O mesmo item foi mudado aqui e em outro aparelho</b> (${esc(ui.conflito.quando)}). Juntei tudo e, nesse item, ficou o que você fez neste aparelho.
     A versão do outro aparelho ficou guardada à parte — nada foi perdido.</span>
-    <button type="button" data-action="conflito-ok">Entendi</button>
+    <span class="conflito-acoes"><button type="button" class="conflito-ver" data-action="conflito-ver">Ver as cópias</button><button type="button" data-action="conflito-ok">Entendi</button></span>
   </div>`;
 }
 
@@ -2254,6 +2283,12 @@ function renderConfig(){
       <p class="acesso-nota">Sair <b>não apaga nada</b>: seus dados ficam guardados na nuvem. Pra voltar, é só pedir um novo código por e-mail.</p>
     </div>` : ''}
 
+    <div class="section-title" id="copias-conflito">Cópias guardadas de conflito</div>
+    <p style="color:var(--ink-soft);font-size:13px;max-width:60ch;margin:0 0 6px;">
+      Quando dois aparelhos mudam a mesma coisa, o Ritmo junta tudo e guarda a outra versão inteira à parte. Aqui você vê essas cópias e o que cada uma tem de diferente de agora. Só para consulta: nada aqui muda os seus dados.
+    </p>
+    <div class="copias">${renderCopias()}</div>
+
     <div class="section-title">Backup</div>
     <p style="color:var(--ink-soft);font-size:13px;max-width:60ch;">
       Seus dados ficam salvos automaticamente na nuvem (Supabase). Ainda assim, é uma boa ideia baixar uma cópia de tempos em tempos.
@@ -2273,6 +2308,88 @@ function renderConfig(){
       </div>
     ` : ''}
   `;
+}
+
+/* ---- cópias de conflito (auditoria C18, 2026-12-06): Configurações só LÊ a lista e o conteúdo, nunca grava ---- */
+async function lerCopias(){
+  if(!window.storage || typeof window.storage.listarCopias !== 'function'){ ui.copias = { estado: 'falhou', lista: [], t: Date.now() }; return; }
+  const meu = ui.copias = { estado: 'lendo', lista: [], t: Date.now() };
+  try{
+    const linhas = await window.storage.listarCopias(STORAGE_KEY);
+    const lista = linhas.map(l => ({ id: l.id, updatedAt: l.updatedAt, quando: quandoDaCopia(l.id, STORAGE_KEY), motivo: null, aberta: false, dif: null }));
+    // o motivo e o aparelho vêm do cofre (só leitura), das 12 mais novas; se não achar, fica sem
+    if(typeof window.storage.lerCofre === 'function') await Promise.all(lista.slice(0, 12).map(async c => {
+      const j = janelaDoCofre(c.updatedAt);
+      if(!j) return;
+      try{ c.motivo = motivoDaCopia(c.id, await window.storage.lerCofre(STORAGE_KEY, j.desde, j.ate)); }catch(e){}
+    }));
+    if(ui.copias !== meu) return;
+    ui.copias = { estado: 'ok', lista, t: Date.now() };
+  }catch(e){
+    console.error('Falha ao listar as cópias de conflito', e);
+    if(ui.copias !== meu) return;
+    ui.copias = { estado: 'falhou', lista: [], t: Date.now() };
+  }
+  if(ui.tab === 'CONFIG') renderQuandoPuder();
+}
+async function compararCopia(id){
+  const c = ui.copias && ui.copias.lista && ui.copias.lista.find(x => x.id === id);
+  if(!c) return;
+  c.aberta = true;
+  if(c.dif && c.dif.estado !== 'falhou'){ render(); return; }
+  c.dif = { estado: 'lendo' };
+  render();
+  try{
+    const r = await window.storage.get(id);
+    if(!r || r.failed || !r.value) throw new Error('cópia não encontrada');
+    c.dif = { estado: 'ok', ...diferencaDaCopia(JSON.parse(r.value), state) };
+  }catch(e){
+    console.error('Falha ao abrir a cópia de conflito', e);
+    c.dif = { estado: 'falhou' };
+  }
+  if(ui.tab === 'CONFIG') renderQuandoPuder();
+}
+function copiaVideoTxt(v){
+  const mes = MES_NOME[String(v.ym).slice(5, 7)] || v.ym;
+  return [histNomeCliente(v.cliente), `aba ${String(mes).toLowerCase()}`, v.headline, v.subcliente, v.valor !== undefined && v.valor !== '' ? `R$ ${fmtBRL(parseBRL(v.valor))}` : '', v.data ? ddmm(v.data) : ''].filter(Boolean).join(' · ');
+}
+function copiaMudouTxt(m){
+  const a = m.copia, b = m.atual, d = [];
+  if(a.headline !== b.headline) d.push(`nome “${a.headline}” → “${b.headline}”`);
+  if(a.subcliente !== b.subcliente) d.push(`cliente final “${a.subcliente}” → “${b.subcliente}”`);
+  if(parseBRL(a.valor) !== parseBRL(b.valor)) d.push(`R$ ${fmtBRL(parseBRL(a.valor))} → R$ ${fmtBRL(parseBRL(b.valor))}`);
+  if(a.data !== b.data) d.push(`dia ${a.data ? ddmm(a.data) : '—'} → ${b.data ? ddmm(b.data) : '—'}`);
+  return `${[histNomeCliente(b.cliente), b.headline, b.subcliente].filter(Boolean).join(' · ')}: ${d.join(', ')}`;
+}
+function renderCopiaDif(c){
+  const d = c.dif;
+  if(!d || d.estado === 'lendo') return `<div class="copia-dif"><p class="copia-nota">Abrindo a cópia…</p></div>`;
+  if(d.estado === 'falhou') return `<div class="copia-dif"><p class="copia-nota erro">Não consegui abrir esta cópia agora. Tente de novo em instantes.</p></div>`;
+  if(d.igual) return `<div class="copia-dif"><p class="copia-nota">Igual aos dados de agora: não falta nada.</p></div>`;
+  const lista = (itens, max, txt) => `<ul>${itens.slice(0, max).map(x => `<li>${esc(txt(x))}</li>`).join('')}${itens.length > max ? `<li class="copia-mais">e mais ${itens.length - max}</li>` : ''}</ul>`;
+  return `<div class="copia-dif">
+    ${d.soNaCopia.length ? `<div class="copia-bloco forte"><b>${plural(d.soNaCopia.length, 'vídeo está', 'vídeos estão')} na cópia e não nos dados de agora</b>
+      <span>Pode ter sido apagado de propósito depois. Se faltou, lance de novo em Lançamentos.</span>${lista(d.soNaCopia, 8, copiaVideoTxt)}</div>` : ''}
+    ${d.mudados.length ? `<div class="copia-bloco"><b>${plural(d.mudados.length, 'vídeo mudou', 'vídeos mudaram')} depois da cópia</b> <span>(como estava na cópia → como está agora)</span>${lista(d.mudados, 6, copiaMudouTxt)}</div>` : ''}
+    ${d.soAgora ? `<p class="copia-nota">${plural(d.soAgora, 'vídeo entrou', 'vídeos entraram')} depois da cópia (estão nos dados de agora).</p>` : ''}
+    ${d.outras.length ? `<p class="copia-nota">Também diferente: ${esc(d.outras.join(', '))}.</p>` : ''}
+  </div>`;
+}
+function renderCopias(){
+  const cp = ui.copias;
+  if(!cp || (cp.estado === 'falhou' && Date.now() - cp.t > 60000)){ lerCopias(); return renderCopias(); }
+  if(cp.estado === 'lendo') return `<p class="copia-nota">Procurando cópias…</p>`;
+  if(cp.estado === 'falhou') return `<p class="copia-nota erro">Não consegui ler as cópias agora.</p><button type="button" class="btn small" data-action="copias-ler">Tentar de novo</button>`;
+  const deNovo = `<button type="button" class="btn small copias-de-novo" data-action="copias-ler">Procurar de novo</button>`;
+  if(!cp.lista.length) return `<p class="copia-nota">Nenhuma cópia guardada.</p>${deNovo}`;
+  return cp.lista.map(c => `<div class="copia-linha${c.aberta ? ' aberta' : ''}">
+      <div class="copia-topo">
+        <div class="copia-txt"><b>${esc(c.quando ? dataBrDaCopia(c.quando) : new Date(c.updatedAt).toLocaleString('pt-BR'))}</b>
+          <span>${esc(c.motivo ? c.motivo.texto : 'Motivo não anotado')}${c.motivo && c.motivo.aparelho ? ` · ${esc(c.motivo.aparelho)}` : ''}</span></div>
+        ${c.aberta ? `<button type="button" class="btn small" data-action="copia-fechar" data-id="${esc(c.id)}">Fechar</button>` : `<button type="button" class="btn small" data-action="copia-comparar" data-id="${esc(c.id)}">Comparar com agora</button>`}
+      </div>
+      ${c.aberta ? renderCopiaDif(c) : ''}
+    </div>`).join('') + (cp.lista.length >= 30 ? `<p class="copia-nota">Mostrando as 30 mais novas.</p>` : '') + deNovo;
 }
 
 /* ---------------- focus-preserving render ---------------- */
@@ -2476,9 +2593,13 @@ function onAppClickInner(e){
     } else {
       let tab;
       if(alvo==='notas') tab = 'FATURAMENTO';
-      else if(alvo==='config') tab = 'CONFIG';
+      else if(alvo==='config'){ tab = 'CONFIG'; ui.copias = null; } // a lista das cópias lê de novo ao abrir
       else if(alvo==='orc') tab = 'ORCAMENTOS';
-      else if(alvo==='hist') tab = 'HISTORICO';
+      else if(alvo==='hist'){
+        tab = 'HISTORICO';
+        const a = alertaNaBarra();
+        if(a.mes && !(ui.hist && ui.hist.mes)) histUi().mes = a.mes;
+      }
       else tab = clienteValido(ui.tab) ? ui.tab : (clienteValido(ui.ultimoCliente) ? ui.ultimoCliente : (state.clientOrder.find(clienteValido) || 'FATURAMENTO'));
       if(ui.screen==='lanc' && ui.tab===tab) return;
       ui.screen = 'lanc';
@@ -2896,6 +3017,24 @@ function onAppClickInner(e){
   }
   else if(action==='conflito-ok'){
     ui.conflito = null;
+    lsDel(LS.conflito);
+    render();
+  }
+  else if(action==='conflito-ver'){
+    // abre Configurações na lista das cópias (o aviso continua até o "Entendi")
+    ui.screen = 'lanc'; ui.tab = 'CONFIG'; ui.screenAnim = true; ui.copias = null;
+    render();
+    requestAnimationFrame(() => { const el = document.getElementById('copias-conflito'); if(el) el.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+  }
+  else if(action==='copias-ler'){
+    ui.copias = null; render();
+  }
+  else if(action==='copia-comparar'){
+    compararCopia(btn.dataset.id);
+  }
+  else if(action==='copia-fechar'){
+    const c = ui.copias && ui.copias.lista && ui.copias.lista.find(x => x.id === btn.dataset.id);
+    if(c) c.aberta = false;
     render();
   }
   else if(action==='toast-undo'){
@@ -3026,6 +3165,13 @@ function histUi(){
   return ui.hist;
 }
 function histMes(){ return histUi().mes || monthKey(REAL_YEAR, REAL_MONTH); }
+// o aviso da barra: pares repetido/conferir do mês atual e do anterior (sem o cofre: só os dados). Nunca grava.
+function alertaNaBarra(){
+  try{
+    if(!state) return { repetido: 0, conferir: 0, mes: null };
+    return alertaDeRepetidos(entradasDoHistorico(state), state.naoRepetidos || {}, monthKey(REAL_YEAR, REAL_MONTH));
+  }catch(e){ return { repetido: 0, conferir: 0, mes: null }; }
+}
 // lê o cofre do mês (uma vez; se falhou, tenta de novo depois de 1 min). Nunca grava nada.
 function histCofre(ym){
   const h = histUi();
@@ -3102,19 +3248,7 @@ function renderHistorico(){
   let lista = filtrar(semOrigem, { origem: h.origem });
   if(h.soRep) lista = lista.filter(e => rep[e.key]);
   // os pares do mês (cada par uma vez, pelo mais novo dos dois)
-  const porKey = Object.fromEntries(todas.map(e => [e.key, e]));
-  const pares = new Map();
-  for(const e of doMes){
-    const r = rep[e.key]; if(!r) continue;
-    for(const c of r.com){
-      const o = porKey[c.key]; if(!o) continue;
-      const k = [e.key, o.key].sort().join('|');
-      if(pares.has(k)) continue;
-      const novo = momento(e) >= momento(o) ? e : o;
-      pares.set(k, { tipo: c.tipo, novo });
-    }
-  }
-  const nRep = [...pares.values()].filter(p => p.tipo === 'repetido').length, nConf = pares.size - nRep;
+  const { pares, repetido: nRep, conferir: nConf } = paresDoMes(todas, rep, ym);
   const nomesAviso = [...new Map([...pares.values()].map(p => [p.novo.key, p.novo])).values()].slice(0, 4).map(histNome);
   const aviso = pares.size ? `<div class="h-aviso${nRep ? '' : ' leve'}" role="status">
       <span class="h-aviso-ic" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span>
@@ -4115,7 +4249,7 @@ if(window.self !== window.top) window.addEventListener('message', async (ev) => 
   if(!m || m.para !== 'ritmo-studio' || ev.source !== window.parent || !DONOS_DO_RECADO.includes(ev.origin)) return;
   const responder = (r) => {
     const pronto = !!(appCarregado && state);
-    try{ ev.source.postMessage({ de: 'ritmo-studio', n: m.n, pronto, ...(pronto ? { livro: state.lancadosStudio || {} } : {}), ...r }, ev.origin); }catch(x){}
+    try{ ev.source.postMessage({ de: 'ritmo-studio', n: m.n, pronto, ...(pronto ? { livro: livroParaStudio(state) } : {}), ...r }, ev.origin); }catch(x){}
   };
   // o formato vale mesmo antes de os dados carregarem (é só arrumação da tela)
   if(m.tipo === 'formato'){
@@ -4141,7 +4275,7 @@ if(window.self !== window.top) window.addEventListener('message', async (ev) => 
       const atual = monthKey(REAL_YEAR, REAL_MONTH);
       const feitos = [], falhas = [];
       for(const p of pedidos){
-        const r = lancarDoStudio(state, p, { atual, forcar: m.forcar === true });
+        const r = lancarDoStudio(state, p, { atual, forcar: m.forcar === true, mesmoAssim: m.mesmoAssim === true });
         if(!r.ok) falhas.push({ chave: p && p.chave, motivo: r.motivo });
         else if(r.feito) feitos.push(p.chave);
       }
