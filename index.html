@@ -11,7 +11,9 @@
 <script>
 /* tema (Claro / Escuro / Automatico) antes de desenhar a pagina: so aparencia, fica no aparelho */
 /* dentro do Studio de producao (o Ritmo roda num quadro la): so muda a aparencia do topo, ver o bloco DENTRO DO STUDIO no fim do estilo */
-try{if(window.self!==window.top)document.documentElement.classList.add('no-studio');}catch(x){}
+try{if(window.self!==window.top){document.documentElement.classList.add('no-studio');
+/* celular 2 (05/12/2026): palpite do formato antes do recado do Studio (que manda 'pe', 'largo' ou 'mac' e vale por cima) */
+if(matchMedia('(pointer: coarse)').matches)document.documentElement.classList.add(innerWidth<600?'studio-pe':'studio-largo');}}catch(x){}
 (function(){try{var t=localStorage.getItem('ritmo-tema')||'auto';var e=t==='escuro'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);if(e){document.documentElement.classList.add('escuro');var m=document.querySelector('meta[name=theme-color]');if(m)m.content='#171B14';}}catch(x){}})();
 </script>
 
@@ -2475,6 +2477,194 @@ html.escuro .main-hist{--h-pill:rgba(241,235,221,.08);--h-on:#F1EBDD;--h-on-ink:
 @keyframes h-entra{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
 @keyframes h-sobe{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
 @media (min-width:1181px){ .h-det{animation:none !important;} }
+/* ================================================================
+   CELULAR 2 (2026-12-05) — o Ritmo dentro do Studio no toque
+   Desenho aprovado pelo Joel (design/celular-2 do Studio, tela "5 · Ritmo").
+   Vale só dentro do Studio (no-studio) e só quando o Studio diz que o
+   aparelho é de toque: studio-pe (celular em pé, Fold fechado) ou
+   studio-largo (celular deitado, Fold aberto). Quem põe a classe é o
+   recado "formato" do Studio (fim do main.js); antes dele, o palpite do
+   topo do index.html. No Mac (sem as duas classes) nada daqui vale.
+   Só arrumação, tamanho e aparência: nenhuma tela ou botão some, nada
+   muda no jeito de salvar.
+   - Topo: "Ritmo" grande, "salvo" numa pílula e o olho.
+   - As seis telas numa fileira de pílulas que desliza de lado.
+   - Em pé: uma coluna de cartões, letra e número maiores, alvo de 48px.
+   - Largo: cartões do Painel em duas colunas.
+   - "Lançar vídeo" vira um botão dourado flutuante embaixo, à direita.
+   ================================================================ */
+.tr-titulo{display:none;}
+.fab-lancar{display:none;}
+html.no-studio:is(.studio-pe,.studio-largo){
+  --c2-pilula:rgba(31,28,23,.07);--c2-tinta:#1F1C17;--c2-sobre-tinta:#F7F2E7;
+  --c2-ouro:#E9C766;--c2-sobre-ouro:#1F1C17;--c2-titulo:'Bricolage Grotesque',system-ui,sans-serif;
+  --c2-texto:'Instrument Sans',system-ui,sans-serif;
+  --h-btn:48px;--r-btn:999px;
+}
+html.escuro.no-studio:is(.studio-pe,.studio-largo){
+  --c2-pilula:rgba(241,235,221,.08);--c2-tinta:#F1EBDD;--c2-sobre-tinta:#272420;--c2-ouro:#E0C06A;
+}
+html.no-studio:is(.studio-pe,.studio-largo) body{font-size:16px;}
+html.no-studio:is(.studio-pe,.studio-largo) #app{max-width:none;padding:0 16px calc(104px + env(safe-area-inset-bottom));}
+
+/* ---------- topo: título da área, "salvo" e o olho ---------- */
+html.no-studio:is(.studio-pe,.studio-largo) .topbar.tr{
+  grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"marca sv eye" "nav nav nav" "er er er";
+  gap:0 6px;min-height:0;padding:calc(6px + env(safe-area-inset-top)) 0 6px;}
+html.no-studio:is(.studio-pe,.studio-largo) .tr-marca{grid-area:marca;margin:0;min-height:60px;min-width:0;}
+html.no-studio:is(.studio-pe,.studio-largo) .tr-ic,
+html.no-studio:is(.studio-pe,.studio-largo) .tr-wm,
+html.no-studio:is(.studio-pe,.studio-largo) .tr-oi,
+html.no-studio:is(.studio-pe,.studio-largo) .tr-dt{display:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .tr-titulo{display:block;font:800 27px/1 var(--c2-titulo);letter-spacing:-.03em;color:var(--ink);white-space:nowrap;}
+html.no-studio:is(.studio-pe,.studio-largo) .topbar.tr .savestate:not(.error){
+  grid-area:sv;grid-row:auto;align-self:center;justify-self:end;display:inline-flex;align-items:center;gap:7px;
+  min-height:36px;max-width:46vw;padding:6px 13px;border-radius:18px;background:var(--c2-pilula);
+  font:700 13px/1.2 var(--c2-texto);color:var(--ink-soft);white-space:normal;}
+html.no-studio:is(.studio-pe,.studio-largo) .topbar.tr .savestate:not(.error)::before{
+  content:"";flex:0 0 8px;width:8px;height:8px;border-radius:50%;background:var(--sage);}
+html.no-studio:is(.studio-pe,.studio-largo) .topbar.tr .savestate.saving::before{background:var(--accent-soft);}
+html.no-studio:is(.studio-pe,.studio-largo) .topbar.tr .savestate.error{font-size:14.5px;padding:12px 16px;border-radius:18px;margin:4px 0 8px;}
+html.no-studio:is(.studio-pe,.studio-largo) .topbar.tr .topbar-right{grid-area:eye;margin:0;}
+html.no-studio:is(.studio-pe,.studio-largo) .privacy-toggle,
+html.escuro.no-studio:is(.studio-pe,.studio-largo) .privacy-toggle{width:48px;height:48px;border-radius:50%;padding:0;justify-content:center;
+  background:transparent;border:0;box-shadow:none;color:var(--ink-soft);}
+html.no-studio:is(.studio-pe,.studio-largo) .privacy-toggle.active{background:var(--c2-pilula);color:var(--ink);}
+html.no-studio:is(.studio-pe,.studio-largo) .privacy-toggle svg{width:22px;height:22px;}
+
+/* ---------- as seis telas: fileira de pílulas que desliza de lado ---------- */
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav,
+html.escuro.no-studio:is(.studio-pe,.studio-largo) .screen-nav{
+  grid-area:nav;position:relative;left:auto;right:auto;bottom:auto;z-index:1;display:flex;justify-self:stretch;width:auto;
+  gap:6px;margin:2px -16px 6px;padding:0 16px;border:0;border-radius:0;background:none;box-shadow:none;
+  -webkit-backdrop-filter:none;backdrop-filter:none;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
+  overscroll-behavior-x:contain;scroll-padding:0 16px;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav::-webkit-scrollbar{display:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav-pill{display:none;}
+/* 48px de alvo para o dedo; a pílula desenhada tem 42 (borda transparente em cima e embaixo) */
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav button,
+html.escuro.no-studio:is(.studio-pe,.studio-largo) .screen-nav button{
+  flex:0 0 auto;flex-direction:row;justify-content:center;gap:0;height:48px;min-height:48px;padding:0 16px;
+  border:3px solid transparent;border-left:0;border-right:0;border-radius:999px;background:var(--c2-pilula);background-clip:padding-box;
+  font:700 15px/1 var(--c2-texto);letter-spacing:0;color:var(--ink);box-shadow:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav button.active,
+html.escuro.no-studio:is(.studio-pe,.studio-largo) .screen-nav button.active{background:var(--c2-tinta);color:var(--c2-sobre-tinta);background-clip:padding-box;box-shadow:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav button svg{display:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav button span{max-width:none;overflow:visible;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav .nv-longo{display:inline;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav .nv-curto{display:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav button[data-screen="notas"] .nv-longo{display:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav button[data-screen="notas"] .nv-curto{display:inline;}
+html.no-studio:is(.studio-pe,.studio-largo) .screen-nav button:focus-visible{outline:2px solid #1F5FBF;outline-offset:-3px;}
+
+/* ---------- "Lançar vídeo": botão dourado flutuante ---------- */
+html.no-studio:is(.studio-pe,.studio-largo) .fab-lancar{
+  display:inline-flex;align-items:center;gap:8px;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:30;
+  height:58px;padding:0 24px 0 18px;border:0;border-radius:999px;background:var(--c2-ouro);color:var(--c2-sobre-ouro);
+  font:800 16px/1 var(--c2-texto);box-shadow:0 14px 28px -14px rgba(31,28,23,.55);cursor:pointer;
+  transition:transform .15s cubic-bezier(.16,1,.3,1);}
+html.escuro.no-studio:is(.studio-pe,.studio-largo) .fab-lancar{box-shadow:0 14px 30px -12px rgba(0,0,0,.7);}
+html.no-studio:is(.studio-pe,.studio-largo) .fab-lancar:active{transform:scale(.97);}
+html.no-studio:is(.studio-pe,.studio-largo) .fab-lancar:focus-visible{outline:2px solid #1F5FBF;outline-offset:3px;}
+html.no-studio:is(.studio-pe,.studio-largo) .fab-lancar svg{flex:0 0 auto;}
+/* o botão do cartão "Hoje" é o mesmo atalho: com o flutuante na tela, ele sai do cartão */
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-hoje .quick.acao{display:none;}
+/* o aviso com "Desfazer" sobe para não ficar atrás do botão flutuante */
+html.no-studio:is(.studio-pe,.studio-largo) .toast{bottom:calc(90px + env(safe-area-inset-bottom));max-width:calc(100vw - 32px);font-size:14.5px;padding:12px 18px;border-radius:18px;}
+html.no-studio:is(.studio-pe,.studio-largo) .toast button{min-height:44px;font-size:14.5px;}
+
+/* ---------- Painel: cartões maiores ---------- */
+html.no-studio:is(.studio-pe,.studio-largo) .dash{gap:12px;grid-auto-flow:row;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card{padding:18px;border-radius:26px;gap:10px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .label{font-size:14.5px;font-weight:700;color:var(--ink-soft);}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .tit{font:800 21px/1.2 var(--c2-titulo);letter-spacing:-.02em;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .sub,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .msg{font-size:14.5px;line-height:1.45;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .big{font-family:var(--c2-titulo);font-weight:800;font-size:34px;letter-spacing:-.03em;line-height:1.05;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-hoje .big,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-week .big{font-size:34px;margin-top:4px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-hoje .big.longo{font-size:30px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .pill{height:28px;padding:0 12px;font-size:13px;font-weight:700;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .quick{min-height:48px;padding:0 18px;font-size:14.5px;}
+/* meta: setas e lápis de 48px, número grande, os dois valores em caixinhas */
+html.no-studio:is(.studio-pe,.studio-largo) .dash .msw button{width:48px;height:48px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .edit-btn{height:48px;min-width:48px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-meta .big{font-size:34px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-meta .of{font-size:15px;font-weight:700;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .vrow-r{font-size:14px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-meta .bar,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-meta .bar .fill{height:12px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-meta .bar .pace{top:-4px;height:20px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .meta-pe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .meta-pe > :not(.mn){grid-column:1 / -1;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .mn{padding:12px 14px;border-radius:18px;background:var(--surface-wash);min-width:0;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .mn b{display:block;font:800 19px/1.2 var(--c2-titulo);}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .mn span{font-size:13.5px;line-height:1.35;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .mn-fds{font-size:14px;margin:0;}
+/* esta semana: barras mais altas, números legíveis */
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-week .head .sub{font-size:14px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .wk-corpo{flex-direction:column;align-items:stretch;gap:10px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-week .left .sub{max-width:none;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .wbars{flex:0 0 auto;height:112px;gap:6px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .wb .v,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .wb .d{font-size:12px;}
+/* listas (a cobrar, por cliente, últimos vídeos) com letra maior */
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cl .n,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cl .v{font-size:15.5px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cl .meta-l,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .rv .s{font-size:13.5px;}
+
+/* "A cobrar" e "Semana a semana" com o arranjo de cartão estreito (o mesmo do celular fora do Studio),
+   também no largo, onde cada cartão tem meia tela: sigla | nome e detalhes corridos | valor */
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cob-lista{display:block;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cob{display:block;width:100%;padding:12px 0 12px 44px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cob .chip{position:absolute;left:0;top:13px;width:32px;height:32px;border-radius:50%;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-txt{display:block;min-width:0;font-size:14px;line-height:1.45;color:var(--ink-soft);}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-nome,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-vid,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-fecha{display:inline;font-size:inherit;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cob .nm{display:block;padding-right:112px;font-size:15.5px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-nome .per::after,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-vid > span::after,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-fecha > span:first-child::after{content:" ·";}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-nome .per,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-vid > span,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-fecha > span:first-child{margin-right:.3em;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-txt span{white-space:nowrap;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-txt > span,
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-txt .c-q{white-space:normal;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-q{display:inline;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .c-q .pill{margin-left:6px;vertical-align:1px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .cob .c-val{position:absolute;right:0;top:12px;font-size:16.5px;line-height:1.35;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-semanas .head{grid-template-columns:minmax(0,1fr) auto;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .card-semanas .sem-resumo{grid-column:1 / -1;grid-row:2;font-size:14px;}
+
+/* "O ano": os dois números (faturado e o que ainda cabe no limite) */
+html.no-studio:is(.studio-pe,.studio-largo) .dash .an .big{font-size:26px;}
+html.no-studio:is(.studio-pe,.studio-largo) .dash .an .sub{font-size:13.5px;}
+
+/* Histórico: as setas do mês com tamanho de dedo */
+html.no-studio:is(.studio-pe,.studio-largo) .h-mes-seta{width:44px;height:44px;font-size:20px;}
+
+/* ---------- em pé: uma coluna ---------- */
+html.no-studio.studio-pe .dash{grid-template-columns:minmax(0,1fr);}
+html.no-studio.studio-pe .dash > .card{grid-column:1 / -1 !important;}
+/* no cartão estreito, um número embaixo do outro (lado a lado eles vazavam do cartão) */
+html.no-studio.studio-pe .dash .ano-nums{grid-template-columns:minmax(0,1fr);gap:14px;}
+html.no-studio.studio-pe .dash .an .big{font-size:30px;}
+
+/* ---------- largo: Painel em duas colunas ---------- */
+html.no-studio.studio-largo .dash{grid-template-columns:repeat(2,minmax(0,1fr));}
+html.no-studio.studio-largo .dash > .card{grid-column:span 1 !important;}
+/* a meta ocupa a altura de "Hoje" + "Esta semana", que ficam empilhados ao lado (como no desenho) */
+html.no-studio.studio-largo .dash > .card-meta{grid-row:span 2;}
+html.no-studio.studio-largo .dash > .card-dias{grid-column:1 / -1 !important;}
+/* celular deitado (pouca altura): sem a linha do título; telas, "salvo" e olho numa linha só */
+@media (max-height:560px){
+  html.no-studio.studio-largo .topbar.tr{grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"nav sv eye" "er er er";padding-top:calc(6px + env(safe-area-inset-top));}
+  html.no-studio.studio-largo .tr-marca{display:none;}
+  html.no-studio.studio-largo .screen-nav{margin:0 0 0 -16px;padding:0 8px 0 16px;}
+}
 </style>
 </head>
 <body>

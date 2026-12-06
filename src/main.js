@@ -1724,7 +1724,8 @@ function nomeSaudacao(){
   return ((b.nomeFantasia||'').trim().split(/\s+/)[0]) || '';
 }
 function topoMarcaHtml(){
-  return `<span class="tr-marca"><span class="tr-ic">${RITMO_ICONE}</span><span class="tr-wm">ritmo<i>.</i></span></span>`;
+  // tr-titulo: o nome da área ("Ritmo") que aparece só no celular dentro do Studio (bloco CELULAR 2 do estilo)
+  return `<span class="tr-marca"><span class="tr-ic">${RITMO_ICONE}</span><span class="tr-wm">ritmo<i>.</i></span><span class="tr-titulo">Ritmo</span></span>`;
 }
 function topoSaudacaoHtml(){
   const agora = new Date();
@@ -1778,6 +1779,7 @@ function render(){
       ${secao==='lanc' ? renderRail() : ''}
       <div class="main${secao==='lanc' || secao==='orc' ? ' main-lc' : ''}${secao==='hist' ? ' main-lc main-hist' : ''}">${renderMain()}</div>
     </div>`}
+    ${painel ? `<button class="fab-lancar" type="button" data-action="go-lancar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Lançar vídeo</button>` : ''}
     ${ui.toast ? renderToast() : ''}
     ${ui.fecharJanela ? janelaFecharHtml() : ''}
     ${ui.cal ? calendarioHtml() : ''}
@@ -1884,6 +1886,7 @@ function attachHandlers(){
 
 function syncAllSliders(){
   syncSlider('screen-nav', '.screen-nav-pill', '.screen-nav button.active');
+  telaAtivaAVista();
   if(ui.screen!=='lanc') return;
   syncSlider('rail', '.rail-slide-pill', '.rail .tab-btn.active');
   scrollActiveTabIntoView();
@@ -1906,6 +1909,16 @@ function scrollActiveMonthIntoView(){
 
 // No celular as abas viram uma fila que desliza de lado — a aba aberta pode
 // ficar fora da tela (ex.: WIDE MEDIA, a terceira). Traz ela pra vista.
+// No celular dentro do Studio as seis telas ficam numa fileira que desliza de lado: a tela aberta fica sempre à vista.
+function telaAtivaAVista(){
+  const nav = document.querySelector('.screen-nav');
+  const active = document.querySelector('.screen-nav button.active');
+  if(!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+  const vis = active.offsetLeft >= nav.scrollLeft && active.offsetLeft + active.offsetWidth <= nav.scrollLeft + nav.clientWidth;
+  if(vis) return;
+  nav.scrollTo({left: Math.max(active.offsetLeft - 16, 0), behavior: 'auto'});
+}
+
 function scrollActiveTabIntoView(){
   const rail = document.querySelector('.rail');
   const active = document.querySelector('.rail .tab-btn.active');
@@ -4065,7 +4078,22 @@ async function nuvemConferidaAgora(){
     return false;
   }
 }
-const DONOS_DO_RECADO = [location.origin, ...(import.meta.env.DEV ? ['http://localhost:5196'] : [])];
+const DONOS_DO_RECADO = [location.origin, ...(import.meta.env.DEV ? ['http://localhost:5196', 'http://localhost:5198'] : [])];
+// Formato do aparelho, mandado pelo Studio (celular 2, 05/12/2026): 'pe' (celular em pé, Fold fechado), 'largo'
+// (celular deitado, Fold aberto) ou 'mac'. Só muda a arrumação da tela (classes no <html>, bloco CELULAR 2 no
+// fim do estilo); nada de dados.
+const FORMATOS_DO_STUDIO = { pe: 'studio-pe', largo: 'studio-largo', mac: null };
+function aplicarFormatoDoStudio(formato){
+  if(!Object.prototype.hasOwnProperty.call(FORMATOS_DO_STUDIO, formato)) return false;
+  const raiz = document.documentElement;
+  const antes = raiz.classList.contains('studio-pe') ? 'pe' : raiz.classList.contains('studio-largo') ? 'largo' : 'mac';
+  if(antes === formato) return true;
+  raiz.classList.remove('studio-pe', 'studio-largo');
+  if(FORMATOS_DO_STUDIO[formato]) raiz.classList.add(FORMATOS_DO_STUDIO[formato]);
+  // a fileira de telas e as pílulas mudam de tamanho: recoloca a pílula deslizante e a tela ativa à vista
+  try{ if(appCarregado && state) requestAnimationFrame(syncAllSliders); }catch(x){}
+  return true;
+}
 if(window.self !== window.top) window.addEventListener('message', async (ev) => {
   const m = ev.data;
   if(!m || m.para !== 'ritmo-studio' || ev.source !== window.parent || !DONOS_DO_RECADO.includes(ev.origin)) return;
@@ -4073,6 +4101,12 @@ if(window.self !== window.top) window.addEventListener('message', async (ev) => 
     const pronto = !!(appCarregado && state);
     try{ ev.source.postMessage({ de: 'ritmo-studio', n: m.n, pronto, ...(pronto ? { livro: state.lancadosStudio || {} } : {}), ...r }, ev.origin); }catch(x){}
   };
+  // o formato vale mesmo antes de os dados carregarem (é só arrumação da tela)
+  if(m.tipo === 'formato'){
+    const ok = aplicarFormatoDoStudio(m.formato);
+    responder(ok ? { ok: true } : { ok: false, motivo: 'formato desconhecido' });
+    return;
+  }
   if(!appCarregado || !state){ responder({ ok: false, motivo: 'o Ritmo ainda não carregou os dados' }); return; }
   try{
     if(m.tipo === 'estado'){ responder({ ok: true }); return; }
