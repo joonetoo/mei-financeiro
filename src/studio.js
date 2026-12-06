@@ -65,6 +65,11 @@ export function numeroDoVideo(h){
   const r = /(?:^|[^a-z0-9])(?:video|semana|s)\s*0*(\d{1,3})(?![0-9])/.exec(semAcento(h));
   return r ? Number(r[1]) : null;
 }
+// "vid01", "vid02": dois vídeos da mesma semana (regra de nome do Joel, 2026-12-06). Não é alteração.
+export function vidDoVideo(h){
+  const r = /(?:^|[^a-z0-9])vid\s?0*(\d{1,2})(?![0-9])/.exec(semAcento(h));
+  return r ? Number(r[1]) : null;
+}
 const diaLocal = (iso) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export function jaLancadoAMao(st, cid, p){
   if(!p || !p.criado) return null;
@@ -77,6 +82,9 @@ export function jaLancadoAMao(st, cid, p){
       if(typeof r.data !== 'string' || r.data < desde) continue;
       if(!mesmoSubcliente(r.subcliente, p.subcliente)) continue;
       if(num !== null && numeroDoVideo(r.headline) !== num) continue;
+      // mesma semana, vídeo diferente ("jan S03 vid01" × "jan S03 vid02"): não é o mesmo. Só um dos dois com vid: na dúvida, é.
+      const vp = vidDoVideo(p.headline), vr = vidDoVideo(r.headline);
+      if(vp !== null && vr !== null && vp !== vr) continue;
       return { ym, headline: limpo(r.headline), subcliente: limpo(r.subcliente), data: r.data };
     }
   }

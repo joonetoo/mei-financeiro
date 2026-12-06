@@ -294,3 +294,15 @@ test('cliente fixo que nunca fechou período: mês da aprovação (antes ficava 
   const r2 = lancarDoStudio(st, pedido({ chave: 'alfa-abr', data: '2031-04-02' }), { atual: '2031-04' });
   assert.equal(r2.registro.ym, '2031-03');
 });
+
+test('dois vídeos na mesma semana (vid01, vid02): o vid02 lança mesmo com o vid01 lançado à mão; sem vid de um lado, na dúvida não lança', () => {
+  const st = comAMao();
+  st.videos.alfa['2031-03'].push({ id: 'v_m_s3a', headline: 'jan S03 vid01', subcliente: 'OM Spa', data: '2031-03-04', valor: 50 });
+  const p = aMao({ chave: 'om-jan-s03-vid02', headline: 'jan S03 vid02', subcliente: 'OM Medical Spa', criado: '2031-03-04T05:00:00Z' });
+  assert.equal(lancarDoStudio(st, p, { atual: '2031-03' }).feito, true);
+  const p1 = aMao({ chave: 'om-jan-s03-vid01', headline: 'jan S03 vid01', subcliente: 'OM Medical Spa', criado: '2031-03-04T05:00:00Z' });
+  assert.equal(lancarDoStudio(st, p1, { atual: '2031-03' }).ok, false); // o mesmo vid01: já está
+  const st2 = comAMao();
+  st2.videos.alfa['2031-03'].push({ id: 'v_m_s3', headline: 'jan S03', subcliente: 'OM Spa', data: '2031-03-04', valor: 50 });
+  assert.equal(lancarDoStudio(st2, p, { atual: '2031-03' }).ok, false); // à mão sem vid: pode ser este
+});
