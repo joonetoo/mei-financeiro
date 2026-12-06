@@ -15,7 +15,7 @@
 // - Avulso (2026-12-05): pedido com cliente "avulso" vai para a aba esporádica "Avulsos" (id fixo `avulsos`, criada
 //   aqui na primeira vez, só acrescentando) com o valor que o Joel digitou no Studio. O livro guarda o código do avulso.
 // - Desfazer tira o vídeo (se ainda estiver como entrou) e marca "desfeito" no livro, para não lançar sozinho de novo.
-import { periodoAberto, centavos } from './puro.js';
+import { periodoAberto, periodoFechado, centavos, parseBRL } from './puro.js';
 
 export const ACRESCIMO_LONGO = 5;
 const CHAVE_OK = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -110,8 +110,15 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false, agora = new 
     if(mao) return { ok: false, motivo: `parece já estar no Ritmo, lançado à mão em ${dataBr(mao.data)} (“${mao.headline}” · ${mao.subcliente}); se for outro vídeo, use o botão` };
   }
   const id = idDoLancamento(p.chave);
-  const valor = p.cliente === 'avulso' ? p.valor : centavos((Number(c.valorPadrao) || 0) + (p.longo ? ACRESCIMO_LONGO : 0));
-  let ym = periodoAberto(st, c.id, atual);
+  // valor do cadastro com parseBRL (2026-12-06, auditoria C06): enquanto o campo está em edição ele fica como texto
+  // ("55,00") e Number() dava 0. Cliente fixo com valor 0 não lança sozinho (pelo botão, sim).
+  const valor = p.cliente === 'avulso' ? p.valor : centavos(parseBRL(c.valorPadrao) + (p.longo ? ACRESCIMO_LONGO : 0));
+  if(!forcar && p.cliente !== 'avulso' && !(parseBRL(c.valorPadrao) > 0)) return { ok: false, motivo: 'o cliente está sem valor padrão no cadastro do Ritmo; confira o valor e use o botão' };
+  // a aba: cliente com período fechado segue o período em aberto (Wide, Fábio, WAD); aba esporádica (Avulsos) ou
+  // cliente que nunca fechou período vai no mês da aprovação (2026-12-06, auditoria C06: antes todo avulso caía no
+  // primeiro mês que teve avulso, porque "o último mês com vídeo" nunca andava)
+  const fechou = Object.keys((st.fechamentos && st.fechamentos[c.id]) || {}).some(k => periodoFechado(st, c.id, k));
+  let ym = (c.tipo === 'esporadico' || !fechou) ? p.data.slice(0, 7) : periodoAberto(st, c.id, atual);
   const onde = achar(st, c.id, id);
   if(onde) ym = onde.ym; // já existe um vídeo com este id (lançado por outro aparelho): só completa o livro
   else {

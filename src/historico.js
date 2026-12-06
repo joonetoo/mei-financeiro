@@ -8,6 +8,7 @@
 //   - Studio: `lancadoEm` no livro (daqui pra frente); antes disso, a linha do cofre (app_historico) daquela gravação
 //   - sem nenhuma das duas: fica só o dia do vídeo, sem hora
 import { mesmoSubcliente, numeroDoVideo } from './studio.js';
+import { parseBRL } from './puro.js';
 
 export const ORIGENS = ['manual', 'studio', 'forcado', 'desfeito'];
 const p2 = (n) => String(n).padStart(2, '0');
@@ -69,7 +70,7 @@ export function entradasDoHistorico(st, { cofre = null, agora = Date.now() } = {
       for(const v of videos[cid][ym] || []){
         if(!v || !v.id) continue;
         const base = { key: String(v.id), id: String(v.id), cliente: cid, ym, headline: String(v.headline ?? ''), subcliente: String(v.subcliente ?? ''),
-          valor: Number(v.valor) || 0, data: typeof v.data === 'string' ? v.data : '' };
+          valor: parseBRL(v.valor), data: typeof v.data === 'string' ? v.data : '' };
         const doStudio = String(v.id).startsWith('v_st_') ? porId[v.id] : null;
         if(doStudio){
           const { slug, reg } = doStudio;
@@ -93,7 +94,7 @@ export function entradasDoHistorico(st, { cofre = null, agora = Date.now() } = {
     const mc = marcas.studio[slug];
     const t = menor(reg.lancadoEm) ?? mc?.lancou?.t ?? null;
     out.push({ key: `d_${slug}`, id: String(reg.id), cliente: String(reg.cliente ?? ''), ym: String(reg.ym ?? ''), headline: String(reg.headline ?? ''),
-      subcliente: String(reg.subcliente ?? ''), valor: Number(reg.valor) || 0, data: typeof reg.data === 'string' ? reg.data : '',
+      subcliente: String(reg.subcliente ?? ''), valor: parseBRL(reg.valor), data: typeof reg.data === 'string' ? reg.data : '',
       origem: 'desfeito', slug, quando: t, horaDe: menor(reg.lancadoEm) ? 'livro' : mc?.lancou ? 'cofre' : null, aparelho: null,
       veioDe: reg.titulo ? String(reg.titulo) : null, foiForcado: reg.origem === 'forcado',
       desfeitoEm: menor(reg.desfeitoEm) ?? mc?.desfez?.t ?? null, comoSaiu: reg.desfeito ? 'botao' : 'mao' });

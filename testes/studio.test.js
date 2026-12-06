@@ -254,3 +254,43 @@ test('mesmo subcliente e número do vídeo', () => {
   assert.deepEqual(['Vídeo 08', 'Semana 03 v 02', 'jan S04', 'vídeo maior de 2 minutos · jan S04', 'Tv clinica', '18 vídeos - cortes', '03 12'].map(numeroDoVideo), [8, 3, 4, 4, null, null, null]);
   assert.equal(pedidoLimpo(pedido({ criado: 'lixo' })).criado, undefined);
 });
+
+// ---- auditoria 06/12/2026 (C06) ----
+test('valor do cadastro ainda em texto com vírgula ("55,00") lança 55, não 0', () => {
+  const st = base(); st.clients[0].valorPadrao = '55,00';
+  lancarDoStudio(st, pedido(), { atual: '2031-03' });
+  assert.equal(st.videos.alfa['2031-03'].at(-1).valor, 55);
+  const st2 = base(); st2.clients[0].valorPadrao = '1.500';
+  lancarDoStudio(st2, pedido({ longo: true }), { atual: '2031-03' });
+  assert.equal(st2.videos.alfa['2031-03'].at(-1).valor, 1505);
+});
+
+test('cliente fixo sem valor no cadastro não lança sozinho (nada muda); pelo botão lança', () => {
+  for (const v of [0, '', '0,00', undefined]) {
+    const st = base(), antes = clone(st); st.clients[0].valorPadrao = v; antes.clients[0].valorPadrao = v;
+    const r = lancarDoStudio(st, pedido(), { atual: '2031-03' });
+    assert.equal(r.ok, false); assert.match(r.motivo, /sem valor padrão/);
+    assert.deepEqual(st.videos, antes.videos); assert.equal(st.lancadosStudio?.['fulana-mar-s03'], undefined);
+  }
+  const st = base(); st.clients[0].valorPadrao = 0;
+  assert.equal(lancarDoStudio(st, pedido(), { atual: '2031-03', forcar: true }).ok, true);
+});
+
+test('avulsos de meses diferentes caem cada um na aba do mês da aprovação', () => {
+  const st = base();
+  lancarDoStudio(st, avulso({ data: '2031-03-15' }), { atual: '2031-03' });
+  lancarDoStudio(st, avulso({ chave: 'avulso-jan', avulso: 'av-jan111', data: '2032-01-08' }), { atual: '2032-01' });
+  lancarDoStudio(st, avulso({ chave: 'avulso-mar', avulso: 'av-mar111', data: '2032-03-02' }), { atual: '2032-03' });
+  assert.deepEqual(Object.keys(st.videos.avulsos).sort(), ['2031-03', '2032-01', '2032-03']);
+  assert.equal(st.lancadosStudio['avulso-jan'].ym, '2032-01');
+});
+
+test('cliente fixo que nunca fechou período: mês da aprovação (antes ficava preso no primeiro mês com vídeo)', () => {
+  const st = base();
+  st.videos.beta = { '2031-01': [{ id: 'm1', headline: 'x', subcliente: 'Y', data: '2031-01-10', valor: 70 }] };
+  const r = lancarDoStudio(st, pedido({ cliente: 'beta', chave: 'beta-mar', data: '2031-03-20' }), { atual: '2031-03' });
+  assert.equal(r.registro.ym, '2031-03');
+  // e o cliente com fechamento continua no período em aberto (o mês seguinte ao último fechado)
+  const r2 = lancarDoStudio(st, pedido({ chave: 'alfa-abr', data: '2031-04-02' }), { atual: '2031-04' });
+  assert.equal(r2.registro.ym, '2031-03');
+});

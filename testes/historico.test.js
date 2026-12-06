@@ -159,3 +159,8 @@ test('filtro, busca, dias e meses', () => {
   assert.equal(d[0].dia, '2031-03-03');
   assert.equal(d.reduce((s, g) => s + g.quantos, 0), 10);
 });
+
+test('valor guardado como texto ("55,00") aparece como 55 no Histórico, não R$ 0,00 (auditoria C06)', () => {
+  const st = { videos: { c1: { '2031-03': [{ id: 'm1', headline: 'x', subcliente: 'Y', data: '2031-03-01', valor: '55,00' }] } }, lancadosStudio: {} };
+  assert.equal(entradasDoHistorico(st)[0].valor, 55);
+});
