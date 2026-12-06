@@ -22,7 +22,7 @@ celular, via Remote Control) deve ler este arquivo antes de agir. O código mora
 |---|---|
 | Pra que serve | Faturamento de edição de vídeo por cliente, notas, limite MEI |
 | Pasta do código | `/Users/joelneto/Documents/CLAUDE/Ritmo - sua produção no ritmo certo` |
-| Tecnologia | Vite + **JavaScript puro** (`src/main.js` ~2.000 linhas + CSS em `index.html`) |
+| Tecnologia | Vite + **JavaScript puro** (`src/main.js` ~4.300 linhas + CSS em `index.html`) |
 | Link do app | https://joonetoo.github.io/mei-financeiro/ |
 | Código no GitHub | github.com/joonetoo/mei-financeiro (público) |
 | Linha dos dados | `jnf-financeiro-v1` (backups `jnf-financeiro-v1-backup-0` … `-6`) |
@@ -63,7 +63,7 @@ celular, via Remote Control) deve ler este arquivo antes de agir. O código mora
 
 - **Dados:** um projeto Supabase gratuito — `https://oikbmfdlhvqesbgnmeky.supabase.co` — com **uma
   tabela só, `app_data`** (`id` texto + `data` jsonb + `updated_at`). Cada app é **uma linha** com o
-  estado inteiro em JSON. Acesso pela chave `anon` (pública, está no código) com RLS permissivo.
+  estado inteiro em JSON. Acesso pela chave `anon` (pública, está no código); o banco foi **trancado em 06/10/2026** (RLS só para quem entrou com login; ver "Login" abaixo): o RLS permissivo era o de antes.
   Escolhido pra os dados **não dependerem da assinatura do Claude** — foi uma preocupação explícita dele.
 - **Código:** hospedado no GitHub Pages. Mexer no código **nunca** toca nos dados — são dois lugares
   separados. Frase pra tranquilizar o Joel sempre que publicar.
@@ -92,8 +92,8 @@ celular, via Remote Control) deve ler este arquivo antes de agir. O código mora
 8. **Dois aparelhos (desde 2026-09-26):** só grava se houve edição (abrir/esconder não grava); ao voltar
    pra tela, clicar na janela e a cada 30s busca a versão mais nova (só se não houver edição pendente);
    grava com `setIfUnchanged` (update condicionado ao `updated_at` que o aparelho conhece). Se outro
-   aparelho gravou antes → **conflito**: a versão local vai pra linha `<chave>-conflito-AAAA-MM-DD-HHMMSS`,
-   o app carrega a versão da nuvem e mostra um aviso ("Este aparelho estava com uma versão antiga…").
+   aparelho gravou antes → **conflito**. Desde 27/09/2026 (blindagem, item 9) o app **junta** as duas versões (`src/sync.js`): fica o que é daqui e a versão da
+   nuvem vai pra linha `<chave>-conflito-AAAA-MM-DD-HHMMSS` (só nos casos "sem base" fica a da nuvem) e mostra um aviso.
    **Se o Joel disser que "sumiu algo depois do aviso"**: procurar linhas `-conflito-` e comparar com a
    linha principal — o que foi feito no aparelho antigo está lá; reaplicar só o que falta.
    Testado provando o bug antes (vídeo do "celular" sumia) e a correção depois, nos dois apps.
@@ -106,7 +106,7 @@ celular, via Remote Control) deve ler este arquivo antes de agir. O código mora
    - Chaves do localStorage levam o nome da linha (o beta divide o mesmo endereço).
    - Linha ausente com backups existentes = tela de erro, nunca dados-semente.
    - Sem base conhecida = guarda a cópia e fica com a nuvem.
-   - Testes de unidade: `node` em um script com a linha real copiada (25 casos). Testes no navegador com um script fazendo o papel do "celular" via REST.
+   - Testes de unidade: `npm test` (`node --test`, 178 em 06/12/2026; motor de salvar em `testes/motor.test.js`). Testes no navegador com um script fazendo o papel do "celular" via REST.
 
 **Se o Joel disser que os dados sumiram/zeraram:** não entrar em pânico nem assumir perda. Checar a
 linha real via REST do Supabase, as linhas `-backup-N`, e perguntar dos arquivos exportados
@@ -237,7 +237,7 @@ conferir; à mão de antes de o vídeo nascer no Studio (`criado`) não conta.
    - Testar no tamanho de celular e de Mac.
 4. Mostrar o resultado (print) e explicar em português simples.
 5. **Tirar a foto:** `git add -A && git commit -m "..." && git push origin main` na pasta do app.
-6. **Publicar:** `npm run deploy` na pasta do app. Às vezes a trava de segurança bloqueia publicar —
+6. **Publicar:** **desde 05/12/2026 só pelo Studio** (`cd app && npm run deploy` na pasta do Studio de produção; o `npm run deploy` daqui recusa). Era assim antes: às vezes a trava de segurança bloqueia publicar —
    aí entregar ao Joel o comando pronto pra colar no Terminal, por exemplo:
    ```bash
    cd "/Users/joelneto/Documents/CLAUDE/Ritmo - sua produção no ritmo certo" && export PATH="$HOME/.local/bin:$PATH" && npm run deploy
@@ -335,23 +335,23 @@ _Quando o Joel trouxer uma ideia nova, anotar aqui antes de começar, e marcar q
       - **Publicação:** o Ritmo **de fora** (este link) foi publicado com as duas fotos em **04/12/2026**, depois que o
         Joel testou o Ritmo dentro do Studio com os dados dele (mudou a meta de dezembro; a linha real ficou igual em tudo
         menos em `metas`, sem conflito). Conferido logado: linha idêntica antes e depois de publicar. Mexeu no Ritmo:
-        publicar aqui **e** `npm run deploy` no Studio (que monta o Ritmo novo lá dentro). A casca do Studio nunca lê nem
+        publicar só pelo `npm run deploy` do Studio (que monta o Ritmo novo lá dentro; o Ritmo de fora está parado em 04/12). A casca do Studio nunca lê nem
         grava a linha do Ritmo. A página fica até 10 min na memória do navegador (regra do GitHub Pages): a versão nova
         pode demorar esse tempo para aparecer num aparelho que acabou de abrir o Ritmo.
 
 - [x] **Lançamento automático pedido pelo Studio de produção (2026-12-04, publicado nos dois links).** Quando o Joel aprova
       um vídeo no Studio, o Studio pede e o Ritmo lança sozinho. Tudo aqui:
-      - `src/studio.js` (contas puras, 11 testes em `testes/studio.test.js`): `lancarDoStudio`, `desfazerDoStudio`,
+      - `src/studio.js` (contas puras, testes em `testes/studio.test.js`, 22 em 06/12/2026; `jaLancadoAMao` recusa o que já foi lançado à mão): `lancarDoStudio`, `desfazerDoStudio`,
         `repararLancados`. Só acrescenta: um vídeo na aba em aberto do cliente (`periodoAberto`), com o `valorPadrao`
         (vídeo longo: + R$ 5), e uma linha no **livro** `state.lancadosStudio[<chave do vídeo>]` (campo novo, criado na
         `migrateState`). O id do vídeo é `v_st_<chave>` e nada leva hora: dois aparelhos lançando o mesmo vídeo geram
         coisas idênticas e a junção fica com uma, sem conflito.
       - Fim do `src/main.js`: só quando a página está num quadro, atende os recados `estado` / `lancar` / `desfazer` da
-        página de fora (mesmo endereço; em teste também `localhost:5196`), confere `appCarregado`, puxa a nuvem antes
-        (`puxarSeMudou`) e grava pelo `persist()`. Aberto sozinho, nada disso existe.
+        página de fora (mesmo endereço; em teste também `localhost:5196`), confere `appCarregado`, confere a nuvem antes
+        (`nuvemConferidaAgora`, `main.js`; sem conseguir conferir responde "depois") e grava pelo `persist()`. Aberto sozinho, nada disso existe.
       - O Studio nunca lê nem grava a linha do Ritmo. Regras e textos do lado de lá: CLAUDE.md do Studio de produção.
       - A nuvem de mentira (`src/dev/nuvemFalsa.js`) passou a usar os ids `fabio` / `wad` / `wide` (nomes inventados).
-      - Mexeu aqui: publicar aqui **e** `npm run deploy` no Studio.
+      - Mexeu aqui: publicar só pelo Studio (`npm run deploy` de lá).
       - **Avulsos (2026-12-05, publicado no Studio):** pedido com `cliente: "avulso"`, `valor` digitado no Studio e código
         `avulso` cai na aba esporádica **"Avulsos"** (`abaDosAvulsos`: usa a de id `avulsos`, ou uma esporádica com
         "avuls" no nome, ou cria `{id:'avulsos', nome:'Avulsos', tipo:'esporadico', valorPadrao:0}` no fim da ordem).
