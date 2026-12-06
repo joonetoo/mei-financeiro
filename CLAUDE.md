@@ -212,6 +212,18 @@ conferir; à mão de antes de o vídeo nascer no Studio (`criado`) não conta.
 
 ---
 
+### Auditoria C18 (publicada em 06/12/2026, Ritmo `6d4db03`, app `02f92b7`)
+- **Repetido fora do Histórico:** o botão "Histórico" da barra mostra um número (coral = repetido, dourado = só "conferir")
+  com os pares do mês atual e do anterior (`alertaDeRepetidos` em `historico.js`; só olha os grupos cliente+aba desses
+  meses, ~2 ms por desenho). Abrir pela barra com par só no mês anterior abre nele.
+- **Vídeo do Studio apagado à mão:** o livro continua "lançado"; a resposta ao Studio leva uma CÓPIA do livro com
+  `sumiu: true` (`livroParaStudio`, nunca gravado). Sozinho não volta. Pelo botão (`forcar`) volta, mas ainda confere
+  "já lançado à mão" (motivo comum de ter apagado); `mesmoAssim` passa por cima. No app: "Lançar de novo" / "Lançar mesmo assim".
+- **Aviso de conflito** guardado no aparelho (`ritmo-conflito-aviso:<chave>`) até o "Entendi"; "Ver as cópias" leva a
+  Configurações › "Cópias guardadas de conflito": lista SÓ LEITURA das linhas `-conflito-` (`storage.listarCopias`), motivo e
+  aparelho tirados do cofre, e "Comparar com agora" (`copias.js`: o que só a cópia tem, o que mudou, o que entrou depois).
+  Nada nessa tela grava. Testes: `testes/copias.test.js` e os novos de `studio`/`historico` (150 no total).
+
 ## 4. Como fazer uma mudança (passo a passo)
 
 1. Entender o pedido; se for visual ou função nova → **mockup primeiro** e esperar aprovação.
