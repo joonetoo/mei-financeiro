@@ -5,7 +5,7 @@ import { createClient } from "@supabase/supabase-js";
 import { mergeState, deepEq, diffState, pareceEstado, juntarCaixa } from "./sync.js";
 import { sessaoAtual, mostrarLogin, sair, emailMascarado } from "./login.js";
 import * as P from "./puro.js";
-import { lancarDoStudio, desfazerDoStudio, repararLancados, nuvemEmDia, livroParaStudio } from "./studio.js";
+import { lancarDoStudio, desfazerDoStudio, repararLancados, nuvemEmDia, resumoParaStudio } from "./studio.js";
 import { quandoDaCopia, motivoDaCopia, diferencaDaCopia, janelaDoCofre, dataBrDaCopia } from "./copias.js";
 import { entradasDoHistorico, repetidos, filtrar, contarOrigens, porDia, mesesDoHistorico, marcarNaoRepetido, momento, paresDoMes, alertaDeRepetidos } from "./historico.js";
 import { localISO, addDays, shiftYm, ymDiff, parseBRL, centavos, esc, initials } from "./puro.js";
@@ -2433,7 +2433,13 @@ function onAppInput(e){
 function onAppInputInner(e){
   const t = e.target;
   if(t.dataset && (t.dataset.role==='orc' || t.dataset.role==='orc-item')){ orcCampo(t); return; }
-  if(t.dataset && t.dataset.role==='hist-busca'){ histUi().busca = t.value; renderPreserveFocus(); return; }
+  if(t.dataset && t.dataset.role==='hist-busca'){
+    // (auditoria C24) a busca não refaz o Histórico a cada tecla: espera 250 ms sem digitar
+    histUi().busca = t.value;
+    clearTimeout(histBuscaTimer);
+    histBuscaTimer = setTimeout(() => { if(ui.screen === 'lanc' && ui.tab === 'HISTORICO') renderPreserveFocus(); }, 250);
+    return;
+  }
   if(t.id==='meta-in'){ ui.metaDraft = t.value; return; }
   if(t.id==='new-client-name'){ ui.newClientName = t.value; ui.newClientFoco = t.id; return; }
   if(t.id==='new-client-valor'){ ui.newClientValor = t.value; ui.newClientFoco = t.id; return; }
@@ -3164,6 +3170,7 @@ function histUi(){
   if(!ui.hist) ui.hist = { mes: null, origem: 'tudo', cliente: 'todos', busca: '', soRep: false, sel: null, empurrou: false, cofre: {} };
   return ui.hist;
 }
+let histBuscaTimer = null;
 function histMes(){ return histUi().mes || monthKey(REAL_YEAR, REAL_MONTH); }
 // o aviso da barra: pares repetido/conferir do mês atual e do anterior (sem o cofre: só os dados). Nunca grava.
 function alertaNaBarra(){
@@ -3242,6 +3249,8 @@ function histDeOnde(e){
 function renderHistorico(){
   const h = histUi();
   const { ym, cofre, todas, rep } = histDados();
+  // (06/12/2026) o porKey tinha saído junto com a conta dos pares (C18) e o Histórico parou de abrir: volta aqui
+  const porKey = Object.fromEntries(todas.map(e => [e.key, e]));
   const doMes = filtrar(todas, { mes: ym });
   const semOrigem = filtrar(doMes, { cliente: h.cliente, busca: h.busca });
   const cont = contarOrigens(semOrigem);
@@ -4249,7 +4258,16 @@ if(window.self !== window.top) window.addEventListener('message', async (ev) => 
   if(!m || m.para !== 'ritmo-studio' || ev.source !== window.parent || !DONOS_DO_RECADO.includes(ev.origin)) return;
   const responder = (r) => {
     const pronto = !!(appCarregado && state);
-    try{ ev.source.postMessage({ de: 'ritmo-studio', n: m.n, pronto, ...(pronto ? { livro: livroParaStudio(state) } : {}), ...r }, ev.origin); }catch(x){}
+    // (auditoria C24) vai o RESUMO do livro, e só quando a casca ainda não tem esta versão dele (`livroVisto`);
+    // senão vai só a marca. Antes o livro inteiro ia em toda resposta, a cada 20 s.
+    let livro = {};
+    if(pronto){
+      try{
+        const res = resumoParaStudio(state);
+        livro = m.livroVisto === res.marca ? { livroMarca: res.marca } : { livro: res.livro, livroMarca: res.marca };
+      }catch(x){ console.error('Falha ao resumir o livro para o Studio', x); }
+    }
+    try{ ev.source.postMessage({ de: 'ritmo-studio', n: m.n, pronto, ...livro, ...r }, ev.origin); }catch(x){}
   };
   // o formato vale mesmo antes de os dados carregarem (é só arrumação da tela)
   if(m.tipo === 'formato'){

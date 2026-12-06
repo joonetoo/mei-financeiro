@@ -364,3 +364,44 @@ test('relançar o apagado à mão confere "já lançado à mão" (o motivo comum
   const r2 = lancarDoStudio(st, pedido({ criado: '2031-03-14T12:00:00' }), { atual: '2031-03', forcar: true, mesmoAssim: true });
   assert.equal(r2.feito, true);
 });
+
+// ---- auditoria C24 (2026-12-06): a casca recebe só o resumo do livro, e só quando ele muda
+import { resumoParaStudio, marcaDe } from '../src/studio.js';
+
+test('resumo do livro: só o que a casca usa, com a marca mudando quando muda e o livro de verdade intacto', () => {
+  const st = base();
+  lancarDoStudio(st, pedido({ titulo: 'WIDE · Fulana (mar S03)' }), { atual: '2031-03', agora: '2031-03-15T13:00:00.000Z' });
+  lancarDoStudio(st, pedido({ chave: 'fulana-mar-s04', headline: 'semana 04' }), { atual: '2031-03', agora: '2031-03-16T13:00:00.000Z' });
+  const antes = clone(st);
+  const a = resumoParaStudio(st);
+  assert.deepEqual(st, antes); // nada muda nos dados
+  assert.deepEqual(Object.keys(a.livro).sort(), ['fulana-mar-s03', 'fulana-mar-s04']);
+  const r = a.livro['fulana-mar-s03'];
+  assert.deepEqual(r, { cliente: 'alfa', ym: '2031-03', headline: 'semana 03', valor: st.lancadosStudio['fulana-mar-s03'].valor, lancadoEm: ['2031-03-15T13:00:00.000Z'] });
+  assert.equal(resumoParaStudio(clone(st)).marca, a.marca); // mesma coisa → mesma marca
+  // desfazer muda a marca e leva "desfeito"
+  desfazerDoStudio(st, 'fulana-mar-s04');
+  const b = resumoParaStudio(st);
+  assert.notEqual(b.marca, a.marca);
+  assert.equal(b.livro['fulana-mar-s04'].desfeito, true);
+  // apagado à mão: "sumiu" entra no resumo e muda a marca
+  for(const ym of Object.keys(st.videos.alfa)) st.videos.alfa[ym] = st.videos.alfa[ym].filter((x) => x.id !== 'v_st_fulana-mar-s03');
+  const c = resumoParaStudio(st);
+  assert.equal(c.livro['fulana-mar-s03'].sumiu, true);
+  assert.notEqual(c.marca, b.marca);
+  assert.deepEqual(resumoParaStudio({}).livro, {});
+});
+
+test('resumo do livro: código do avulso e a hora do ÚLTIMO lançamento (para fechar o avulso sozinho)', () => {
+  const st = base();
+  st.lancadosStudio = { x: { cliente: 'avulsos', ym: '2031-03', id: 'v1', headline: 'h', valor: 10, avulso: 'av-1', lancadoEm: ['2031-03-02T00:00:00Z', '2031-03-09T00:00:00Z', '2031-03-05T00:00:00Z'] } };
+  st.videos.avulsos = { '2031-03': [{ id: 'v1', headline: 'h', valor: 10, data: '2031-03-02' }] };
+  const { livro } = resumoParaStudio(st);
+  assert.deepEqual(livro.x, { cliente: 'avulsos', ym: '2031-03', headline: 'h', valor: 10, avulso: 'av-1', lancadoEm: ['2031-03-09T00:00:00Z'] });
+});
+
+test('marca: curta, estável e diferente para textos diferentes', () => {
+  assert.equal(marcaDe('abc'), marcaDe('abc'));
+  assert.notEqual(marcaDe('abc'), marcaDe('abd'));
+  assert.notEqual(marcaDe(''), marcaDe(' '));
+});

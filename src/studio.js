@@ -160,6 +160,33 @@ export function livroParaStudio(st){
   return out;
 }
 
+// O RESUMO do livro que vai para a casca (auditoria C24, 2026-12-06). A casca só usa, de cada linha: cliente, aba (ym),
+// nome, valor, desfeito, sumiu, o código do avulso e a hora do último lançamento. O resto (subcliente, título do Studio,
+// datas, horas antigas) fica só no Ritmo, para o Histórico. A `marca` muda quando o resumo muda: a casca diz qual marca
+// já tem (`livroVisto`) e o Ritmo só manda o resumo de novo quando ela é outra. Nada disto grava nada.
+export function resumoParaStudio(st){
+  const cheio = livroParaStudio(st);
+  const livro = {};
+  for(const chave of Object.keys(cheio).sort()){
+    const r = cheio[chave];
+    if(!r || typeof r !== 'object'){ livro[chave] = r; continue; }
+    const horas = (Array.isArray(r.lancadoEm) ? r.lancadoEm : []).filter(h => typeof h === 'string').sort();
+    livro[chave] = {
+      cliente: r.cliente, ym: r.ym, headline: r.headline, valor: r.valor,
+      ...(r.desfeito ? { desfeito: true } : {}), ...(r.sumiu ? { sumiu: true } : {}),
+      ...(typeof r.avulso === 'string' ? { avulso: r.avulso } : {}),
+      ...(horas.length ? { lancadoEm: [horas[horas.length - 1]] } : {}),
+    };
+  }
+  return { livro, marca: marcaDe(JSON.stringify(livro)) };
+}
+// impressão curta de um texto (FNV-1a de 32 bits + tamanho): só para saber se mudou, não é segurança
+export function marcaDe(txt){
+  let h = 0x811c9dc5;
+  for(let i = 0; i < txt.length; i++){ h ^= txt.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return `${(h >>> 0).toString(36)}-${txt.length.toString(36)}`;
+}
+
 // A aba esporádica dos avulsos: a de id `avulsos` se existe; senão uma esporádica com "avuls" no nome; senão cria
 // a `avulsos` (id fixo: dois aparelhos criando ao mesmo tempo produzem a mesma aba e a junção fica com uma só).
 export const ABA_AVULSOS = 'avulsos';
