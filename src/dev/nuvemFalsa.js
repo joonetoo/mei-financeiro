@@ -97,6 +97,8 @@ function estadoInventado(){
   };
   (videos.wad[ym] || (videos.wad[ym] = [])).push({id: `v_${new Date(ano, mes, antes, 14, 2).getTime().toString(36)}_fman8`, headline: 'Vídeo 8', subcliente: 'Loja Maré', data: iso(new Date(ano, mes, antes)), valor: 40});
   (videos.wide[ym] || (videos.wide[ym] = [])).push({id: `v_${new Date(ano, mes, ontem, 16, 5).getTime().toString(36)}_fmans3`, headline: 'Semana 03', subcliente: 'Pet Farol', data: iso(new Date(ano, mes, ontem)), valor: 50});
+  // alteracao aprovada hoje de um video lancado ontem (10/12/2026): o Studio mostra 'Alteracao: ja lancado' sem Desfazer
+  doStudio('paciente-vid02', 'fabio', '09 12 vid02', 'Paciente Exemplo', ontem, {lancadoEm: [em(ontem, 17, 35)], origem: 'auto', titulo: 'FÁBIO · Paciente Exemplo (vid02)'});
   doStudio('loja-mare-08', 'wad', 'Vídeo 08', 'Loja Maré', dia, {lancadoEm: [em(dia, 10, 41)], origem: 'forcado', titulo: 'NORTE · Loja Maré · Vídeo 08 (alterações)'});
   doStudio('pet-farol-jan-s03', 'wide', 'jan S03', 'Pet Farol', dia, {lancadoEm: [em(dia, 9, 58)], origem: 'auto', titulo: 'VEGA · Pet Farol (jan S03)'});
   doStudio('nave-dez-s04', 'wide', 'dez S04', 'Estúdio Nave', dia, {lancadoEm: [em(dia, 8, 30)], origem: 'auto', titulo: 'VEGA · Estúdio Nave (dez S04)'});
