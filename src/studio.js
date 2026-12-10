@@ -40,7 +40,11 @@ export function pedidoLimpo(p){
   }
   const criado = typeof p.criado === 'string' && Date.parse(p.criado) ? p.criado : null;
   const titulo = limpo(p.titulo);
-  return { chave: p.chave, cliente: p.cliente, data: p.data, headline, subcliente: limpo(p.subcliente), longo: p.longo === true, ...(criado ? { criado } : {}), ...(titulo ? { titulo } : {}) };
+  // (Joel, 2026-12-10) valor fora do padrão anotado na ficha do vídeo ou do cliente final no Studio (ex.: Kelen Marques,
+  // WIDE, R$ 30 em vez dos R$ 50 do cadastro). Valor estranho é ignorado (lança no padrão, como antes).
+  const proprio = Number(p.valorProprio);
+  const valorProprio = Number.isFinite(proprio) && proprio > 0 && proprio < 1e6 ? centavos(proprio) : null;
+  return { chave: p.chave, cliente: p.cliente, data: p.data, headline, subcliente: limpo(p.subcliente), longo: p.longo === true, ...(criado ? { criado } : {}), ...(titulo ? { titulo } : {}), ...(valorProprio ? { valorProprio } : {}) };
 }
 
 // (2026-12-05) Vídeo que o Joel já lançou À MÃO voltou aprovado (alteração, nova rodada) e o Studio lançou de novo:
@@ -125,8 +129,9 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false, mesmoAssim =
   const id = idDoLancamento(p.chave);
   // valor do cadastro com parseBRL (2026-12-06, auditoria C06): enquanto o campo está em edição ele fica como texto
   // ("55,00") e Number() dava 0. Cliente fixo com valor 0 não lança sozinho (pelo botão, sim).
-  const valor = p.cliente === 'avulso' ? p.valor : centavos(parseBRL(c.valorPadrao) + (p.longo ? ACRESCIMO_LONGO : 0));
-  if(!forcar && p.cliente !== 'avulso' && !(parseBRL(c.valorPadrao) > 0)) return { ok: false, motivo: 'o cliente está sem valor padrão no cadastro do Ritmo; confira o valor e use o botão' };
+  // valor próprio (ficha do Studio, 2026-12-10) vale exatamente o que o Joel anotou: sem o acréscimo de vídeo longo
+  const valor = p.cliente === 'avulso' ? p.valor : p.valorProprio ? p.valorProprio : centavos(parseBRL(c.valorPadrao) + (p.longo ? ACRESCIMO_LONGO : 0));
+  if(!forcar && p.cliente !== 'avulso' && !p.valorProprio && !(parseBRL(c.valorPadrao) > 0)) return { ok: false, motivo: 'o cliente está sem valor padrão no cadastro do Ritmo; confira o valor e use o botão' };
   // a aba: cliente com período fechado segue o período em aberto (Wide, Fábio, WAD); aba esporádica (Avulsos) ou
   // cliente que nunca fechou período vai no mês da aprovação (2026-12-06, auditoria C06: antes todo avulso caía no
   // primeiro mês que teve avulso, porque "o último mês com vídeo" nunca andava)
@@ -141,6 +146,7 @@ export function lancarDoStudio(st, pedido, { atual, forcar = false, mesmoAssim =
     st.videos[c.id][ym].push({ id, headline: p.headline, subcliente: p.subcliente, data: p.data, valor });
   }
   const registro = { cliente: c.id, ym, id, headline: p.headline, subcliente: p.subcliente, valor, data: p.data, ...(p.avulso ? { avulso: p.avulso } : {}),
+    ...(p.valorProprio ? { valorProprio: true, padrao: centavos(parseBRL(c.valorPadrao)) } : {}),
     lancadoEm: [agora], origem: forcar ? 'forcado' : 'auto', ...(p.titulo ? { titulo: p.titulo } : {}), ...(p.criado ? { criado: p.criado } : {}) };
   livro[p.chave] = registro;
   return { ok: true, feito: true, registro };
@@ -154,8 +160,17 @@ export function livroParaStudio(st){
   const out = {};
   for(const [chave, reg] of Object.entries(livro)){
     if(!reg || typeof reg !== 'object'){ out[chave] = reg; continue; }
-    const sumiu = !reg.desfeito && !!reg.id && !achar(st, reg.cliente, reg.id);
-    out[chave] = sumiu ? { ...reg, sumiu: true } : reg;
+    const onde = !reg.desfeito && reg.id ? achar(st, reg.cliente, reg.id) : null;
+    const sumiu = !reg.desfeito && !!reg.id && !onde;
+    // (2026-12-10) o valor que está no Ritmo AGORA, quando o Joel acertou à mão depois do lançamento (o livro guarda o
+    // valor da hora de lançar e nunca muda): o Studio mostra e soma este
+    let valorAgora = null;
+    if(onde){
+      const v = ((st.videos || {})[reg.cliente] || {})[onde.ym]?.[onde.idx];
+      const n = v ? parseBRL(v.valor) : NaN;
+      if(Number.isFinite(n) && centavos(n) !== centavos(Number(reg.valor))) valorAgora = centavos(n);
+    }
+    out[chave] = sumiu ? { ...reg, sumiu: true } : valorAgora !== null ? { ...reg, valorAgora } : reg;
   }
   return out;
 }
@@ -176,9 +191,16 @@ export function resumoParaStudio(st){
       ...(r.desfeito ? { desfeito: true } : {}), ...(r.sumiu ? { sumiu: true } : {}),
       ...(typeof r.avulso === 'string' ? { avulso: r.avulso } : {}),
       ...(horas.length ? { lancadoEm: [horas[horas.length - 1]] } : {}),
+      ...(r.valorProprio ? { valorProprio: true, padrao: r.padrao } : {}),
+      ...(typeof r.valorAgora === 'number' ? { valorAgora: r.valorAgora } : {}),
     };
   }
-  return { livro, marca: marcaDe(JSON.stringify(livro)) };
+  // (2026-12-10) o valor padrão de cada cliente fixo, para o Studio mostrar "fora do padrão (R$ 50)" antes de lançar
+  const padroes = {};
+  for(const c of (st && Array.isArray(st.clients) ? st.clients : [])){
+    if(c && c.tipo !== 'esporadico' && typeof c.id === 'string'){ const n = parseBRL(c.valorPadrao); if(Number.isFinite(n)) padroes[c.id] = centavos(n); }
+  }
+  return { livro, padroes, marca: marcaDe(JSON.stringify({ livro, padroes })) };
 }
 // impressão curta de um texto (FNV-1a de 32 bits + tamanho): só para saber se mudou, não é segurança
 export function marcaDe(txt){

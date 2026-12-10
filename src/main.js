@@ -4264,7 +4264,7 @@ if(window.self !== window.top) window.addEventListener('message', async (ev) => 
     if(pronto){
       try{
         const res = resumoParaStudio(state);
-        livro = m.livroVisto === res.marca ? { livroMarca: res.marca } : { livro: res.livro, livroMarca: res.marca };
+        livro = m.livroVisto === res.marca ? { livroMarca: res.marca } : { livro: res.livro, padroes: res.padroes, livroMarca: res.marca };
       }catch(x){ console.error('Falha ao resumir o livro para o Studio', x); }
     }
     try{ ev.source.postMessage({ de: 'ritmo-studio', n: m.n, pronto, ...livro, ...r }, ev.origin); }catch(x){}

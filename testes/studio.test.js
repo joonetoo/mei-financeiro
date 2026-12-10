@@ -405,3 +405,43 @@ test('marca: curta, estável e diferente para textos diferentes', () => {
   assert.notEqual(marcaDe('abc'), marcaDe('abd'));
   assert.notEqual(marcaDe(''), marcaDe(' '));
 });
+
+// ---- valor fora do padrão (Joel, 2026-12-10: Kelen Marques da WIDE é R$ 30, não os R$ 50 do cadastro) ----
+test('valor próprio: lança pelo valor anotado, sem acréscimo de longo, e o livro guarda o padrão', () => {
+  const st = base();
+  const r = lancarDoStudio(st, pedido({ valorProprio: 30, longo: true }), { atual: '2031-03', agora: '2031-03-15T13:00:00.000Z' });
+  assert.equal(r.ok, true);
+  assert.equal(st.videos.alfa['2031-03'].at(-1).valor, 30);
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].valor, 30);
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].valorProprio, true);
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].padrao, 50);
+});
+test('valor próprio estranho é ignorado: lança no padrão, como antes', () => {
+  for (const v of [0, -5, 'trinta', 1e7, null]) {
+    const st = base();
+    lancarDoStudio(st, pedido({ valorProprio: v }), { atual: '2031-03' });
+    assert.equal(st.videos.alfa['2031-03'].at(-1).valor, 50);
+    assert.equal(st.lancadosStudio['fulana-mar-s03'].valorProprio, undefined);
+  }
+});
+test('sem valor próprio nada muda no registro (mesmo formato de antes)', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03', agora: '2031-03-15T13:00:00.000Z' });
+  assert.equal('valorProprio' in st.lancadosStudio['fulana-mar-s03'], false);
+  assert.equal('padrao' in st.lancadosStudio['fulana-mar-s03'], false);
+});
+test('resumo: manda os padrões, o valor de agora (acertado à mão) e a marca muda quando eles mudam', () => {
+  const st = base();
+  lancarDoStudio(st, pedido(), { atual: '2031-03', agora: '2031-03-15T13:00:00.000Z' });
+  const a = resumoParaStudio(st);
+  assert.deepEqual(a.padroes, { alfa: 50, beta: 70 });
+  assert.equal('valorAgora' in a.livro['fulana-mar-s03'], false);
+  st.videos.alfa['2031-03'].at(-1).valor = '30,00'; // o Joel acertou no Ritmo
+  const b = resumoParaStudio(st);
+  assert.equal(b.livro['fulana-mar-s03'].valorAgora, 30);
+  assert.equal(b.livro['fulana-mar-s03'].valor, 50); // o livro em si não muda
+  assert.equal(st.lancadosStudio['fulana-mar-s03'].valorAgora, undefined); // nada gravado
+  assert.notEqual(a.marca, b.marca);
+  st.clients[0].valorPadrao = 55;
+  assert.notEqual(resumoParaStudio(st).marca, b.marca);
+});
