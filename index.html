@@ -2194,6 +2194,12 @@ table.ledger thead th:last-child,table.ledger tbody td:last-child{padding-right:
   .client-mgmt-row{grid-template-columns:28px 1fr auto;}
   .client-mgmt-row.fecha-row{grid-template-columns:28px 1fr;}
   .nt-novo{height:44px;}
+  /* Abas de clientes no celular (Joel, 10/12/2026): o campo do nome encolhe para o botao caber;
+     o selo "esporadico" desce para baixo do nome e o "Excluir aba" fica na linha de cima, sem quebrar. */
+  .client-mgmt-row:not(.fecha-row) input{min-width:0;width:100%;}
+  .client-mgmt-row:not(.fecha-row) .tipo-badge{grid-column:2;grid-row:2;margin-top:-2px;}
+  .client-mgmt-row:not(.fecha-row) > .btn{grid-column:3;grid-row:1;white-space:nowrap;}
+  .client-mgmt-row:not(.fecha-row):has(.tipo-badge){row-gap:6px;}
 }
 
 /* ---------- "sem internet": o esqueleto acompanha o topo e a 1ª linha novos ---------- */
